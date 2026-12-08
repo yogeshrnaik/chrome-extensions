@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <style>
+    body { width: 260px; padding: 12px; font-family: -apple-system, system-ui, sans-serif; font-size: 13px; color: #222; }
+    label { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 14px; }
+    p { margin: 10px 0 0; color: #555; line-height: 1.45; }
+    .dots { display: inline-flex; gap: 3px; vertical-align: middle; }
+    .dot { width: 9px; height: 9px; border-radius: 50%; box-sizing: border-box; display: inline-block; }
+    .w { background: #fff; border: 1px solid #1a1a1a; }
+    .b { background: #1a1a1a; border: 1px solid #aaa; }
+  </style>
+</head>
+<body>
+  <label><input type="checkbox" id="enabled"> Show square control</label>
+  <p><span class="dots"><span class="dot w"></span><span class="dot w"></span></span> bottom-left: white attackers<br>
+     <span class="dots"><span class="dot b"></span></span> bottom-right: black attackers</p>
+  <p>Shortcut: Alt+Shift+C. Use it for review and analysis, not during a live game.</p>
+  <script src="popup.js"></script>
+</body>
+</html>
