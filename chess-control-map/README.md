@@ -36,4 +36,5 @@ Pins and x-rays are not considered.
 
 - `engine.js` reads piece classes (`piece wp square-52`) and counts attackers per square
 - `content.js` draws the overlay and re-renders on board changes
+- `icon.svg` is the logo source (heat board with pieces); `icon-16.png`, `icon-48.png` and `icon-128.png` are exported from it
 - `engine.test.js` run with `node engine.test.js`
