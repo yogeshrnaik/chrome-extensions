@@ -19,4 +19,37 @@ assert.strictEqual(count('w', 'e2'), 4, 'e2: Qd1, Ke1, Bf1, Ng1');
 assert.strictEqual(count('b', 'f3'), 0);
 assert.strictEqual(count('w', 'e4'), 0);
 assert.strictEqual(count('w', 'a3'), 2, 'a3: b2 pawn, Nb1... Nb1 hits a3,c3,d2 plus Bc1 blocked');
+const position = (...placements) => parsePieces(placements.map(p => {
+    const [color, type, square] = [p[0], p[1], p.slice(2)];
+    return `piece ${color}${type} square-${'abcdefgh'.indexOf(square[0]) + 1}${square[1]}`;
+}));
+const { attackersOf, exchange, safeLandings, inspect } = require('./engine');
+const names = list => list.map(a => `${a.type}${'abcdefgh'[a.file]}${a.rank + 1}`);
+
+assert.deepStrictEqual(names(attackersOf(parsePieces(start), ...sq('f3'), 'w')), ['pe2', 'pg2', 'ng1'], 'cheapest attacker first');
+
+const hanging = exchange(position('wne5', 'bpd6'), ...sq('e5'), 'b');
+assert.strictEqual(hanging.net, 3, 'undefended knight attacked by a pawn');
+
+const pawnForKnight = exchange(position('wne5', 'bpd6', 'wpd4'), ...sq('e5'), 'b');
+assert.strictEqual(pawnForKnight.net, 2, 'knight defended by a pawn still loses 3 for 1');
+assert.strictEqual(pawnForKnight.line.length, 2);
+
+const protectedPawn = exchange(position('wpe5', 'bnc6', 'wpd4'), ...sq('e5'), 'b');
+assert.strictEqual(protectedPawn.net, -2, 'knight takes pawn, pawn takes knight');
+
+const withoutBattery = exchange(position('wne4', 'bre6', 'wre1'), ...sq('e4'), 'b');
+assert.strictEqual(withoutBattery.net, -2, 'rook takes knight, rook takes rook');
+const withBattery = exchange(position('wne4', 'bre6', 'bre8', 'wre1'), ...sq('e4'), 'b');
+assert.strictEqual(withBattery.net, 3, 'the second black rook x-rays in, so white cannot recapture profitably');
+assert.strictEqual(exchange(position('wne4', 'brd8'), ...sq('e4'), 'b').attacked, false);
+
+assert.deepStrictEqual(safeLandings(position('bpd6'), ...sq('e5'), 'w'), [], 'attacked by a pawn, undefended');
+assert.deepStrictEqual(safeLandings(position('bpd6', 'wpd4'), ...sq('e5'), 'w'), ['p'], 'defended: only a pawn trades evenly');
+assert.deepStrictEqual(safeLandings(position('wkh1'), ...sq('e5'), 'w'), ['p', 'n', 'r', 'q'], 'nobody attacks it');
+
+const inspected = inspect(position('wne5', 'bpd6', 'wpd4'), ...sq('e5'));
+assert.strictEqual(inspected.capture.by, 'b');
+assert.strictEqual(inspected.attackers.b.length, 1);
+assert.strictEqual(inspected.attackers.w.length, 1);
 console.log('engine tests passed');

@@ -81,7 +81,81 @@
         return control;
     }
 
-    const api = { parsePieces, computeControl, attackedSquares };
+    const PIECE_VALUES = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 100 };
+    const PIECE_NAMES = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king' };
+    const LANDING_TYPES = ['p', 'n', 'r', 'q'];
+
+    const opponentOf = color => (color === 'w' ? 'b' : 'w');
+    const copyGrid = grid => grid.map(row => row.slice());
+    const squareName = (rank, file) => 'abcdefgh'[file] + (rank + 1);
+    const pieceName = type => PIECE_NAMES[type];
+
+    // Pieces of `color` that attack the square, cheapest first. Squares holding the mover's own pieces count (defence).
+    function attackersOf(grid, rank, file, color) {
+        const attackers = [];
+        for (let r = 0; r < SIZE; r++) {
+            for (let f = 0; f < SIZE; f++) {
+                const piece = grid[r][f];
+                if (!piece || piece.color !== color) continue;
+                const hits = attackedSquares(grid, r, f).some(([tr, tf]) => tr === rank && tf === file);
+                if (hits) attackers.push({ color, type: piece.type, rank: r, file: f });
+            }
+        }
+        return attackers.sort((a, b) => PIECE_VALUES[a.type] - PIECE_VALUES[b.type]);
+    }
+
+    // Static exchange evaluation: `side` captures the piece on the square, both sides keep recapturing with their
+    // cheapest piece and may stop whenever continuing loses material. Pieces behind a capturer join in (x-rays),
+    // because attackers are recomputed after each capture. Pins are ignored.
+    function exchange(grid, rank, file, side) {
+        const board = copyGrid(grid);
+        const victims = [];
+        const line = [];
+        let occupant = board[rank][file];
+        let mover = side;
+        for (;;) {
+            const [attacker] = attackersOf(board, rank, file, mover);
+            if (!attacker) break;
+            victims.push(PIECE_VALUES[occupant.type]);
+            line.push({ attacker, captured: occupant });
+            board[attacker.rank][attacker.file] = null;
+            occupant = { color: attacker.color, type: attacker.type };
+            board[rank][file] = occupant;
+            mover = opponentOf(mover);
+        }
+        if (line.length === 0) return { attacked: false, net: 0, line: [] };
+
+        const best = Array(line.length + 1).fill(0);
+        for (let depth = line.length - 1; depth >= 1; depth--) {
+            best[depth] = Math.max(0, victims[depth] - best[depth + 1]);
+        }
+        let played = 1;
+        while (played < line.length && best[played] > 0) played++;
+        return { attacked: true, net: victims[0] - best[1], line: line.slice(0, played) };
+    }
+
+    // Which piece types could `color` drop on this empty square without the opponent winning material?
+    function safeLandings(grid, rank, file, color) {
+        const board = copyGrid(grid);
+        const enemy = opponentOf(color);
+        return LANDING_TYPES.filter(type => {
+            board[rank][file] = { color, type };
+            const result = exchange(board, rank, file, enemy);
+            return !result.attacked || result.net <= 0;
+        });
+    }
+
+    function inspect(grid, rank, file) {
+        const piece = grid[rank][file];
+        const attackers = { w: attackersOf(grid, rank, file, 'w'), b: attackersOf(grid, rank, file, 'b') };
+        if (piece) {
+            const by = opponentOf(piece.color);
+            return { piece, attackers, capture: { by, ...exchange(grid, rank, file, by) } };
+        }
+        return { piece: null, attackers, landing: { w: safeLandings(grid, rank, file, 'w'), b: safeLandings(grid, rank, file, 'b') } };
+    }
+
+    const api = { parsePieces, computeControl, attackedSquares, attackersOf, exchange, safeLandings, inspect, squareName, pieceName, LANDING_TYPES };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     root.ChessControlEngine = api;
 })(typeof self !== 'undefined' ? self : this);

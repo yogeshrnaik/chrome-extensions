@@ -2,7 +2,10 @@
     const STORAGE_KEY = 'controlMapEnabled';
     const OVERLAY_CLASS = 'ccm-overlay';
     const STYLE_KEY = 'controlMapStyle';
-    const DEFAULT_STYLE = { markers: 'dots', tint: 'none' };
+    const DEFAULT_STYLE = { markers: 'dots', tint: 'none', arrows: true };
+    const SVG_NS = 'http://www.w3.org/2000/svg';
+    const PANEL_ID = 'ccm-panel';
+    const engine = ChessControlEngine;
     const MAX_DOTS = 6;
     const SETTLE_DELAY_MS = 260;
     const TINT_FULL_AT = 3;
@@ -13,6 +16,8 @@
     let board = null;
     let overlay = null;
     let cells = [];
+    let arrowLayer = null;
+    let selected = null;
     let boardObserver = null;
     let resizeObserver = null;
     let frameRequested = false;
@@ -39,6 +44,18 @@
                 border-radius:calc(var(--ccm-font) * 0.4); font:700 var(--ccm-font)/1.35 -apple-system, system-ui, sans-serif; text-align:center; }
             .${OVERLAY_CLASS} .ccm-white .ccm-count { background:#fff; color:#1a1a1a; border:1px solid #1a1a1a; }
             .${OVERLAY_CLASS} .ccm-black .ccm-count { background:#1a1a1a; color:#fff; border:1px solid #f4f4f0; }
+            .${OVERLAY_CLASS} .ccm-arrows { position:absolute; inset:0; width:100%; height:100%; overflow:visible; }
+            #${PANEL_ID} { position:fixed; right:16px; bottom:16px; width:290px; box-sizing:border-box; padding:12px 14px; z-index:2147483000;
+                background:#262421; color:#f4f4f0; border-radius:10px; box-shadow:0 6px 24px rgba(0,0,0,.45);
+                font:13px/1.45 -apple-system, system-ui, sans-serif; }
+            #${PANEL_ID} .ccm-title { display:flex; justify-content:space-between; align-items:center; font-weight:700; font-size:15px; }
+            #${PANEL_ID} .ccm-close { background:none; border:0; color:#aaa; font-size:18px; line-height:1; cursor:pointer; padding:0 2px; }
+            #${PANEL_ID} .ccm-row { margin-top:8px; }
+            #${PANEL_ID} .ccm-label { color:#a8a6a0; font-size:11px; text-transform:uppercase; letter-spacing:.04em; }
+            #${PANEL_ID} .ccm-verdict { font-weight:700; margin-top:10px; }
+            #${PANEL_ID} .ccm-bad { color:#ff9a8f; } #${PANEL_ID} .ccm-good { color:#9be09b; }
+            #${PANEL_ID} .ccm-detail { color:#cfcdc6; margin-top:2px; }
+            #${PANEL_ID} .ccm-hint { color:#7d7b75; font-size:11px; margin-top:10px; }
         `;
         document.head.appendChild(style);
     }
@@ -69,6 +86,10 @@
                 cells.push({ rank, file, cell, white, black });
             }
         }
+        arrowLayer = document.createElementNS(SVG_NS, 'svg');
+        arrowLayer.setAttribute('class', 'ccm-arrows');
+        arrowLayer.setAttribute('viewBox', '0 0 8 8');
+        overlay.appendChild(arrowLayer);
         board.appendChild(overlay);
         updateDotSize();
     }
@@ -126,10 +147,180 @@
         });
     }
 
+    const colorName = color => (color === 'w' ? 'White' : 'Black');
+    const plural = count => (count === 1 ? 'point' : 'points');
+
+    function svgElement(name, attributes) {
+        const element = document.createElementNS(SVG_NS, name);
+        Object.entries(attributes).forEach(([key, value]) => element.setAttribute(key, value));
+        return element;
+    }
+
+    function squareCenter(rank, file, flipped) {
+        return { x: (flipped ? 7 - file : file) + 0.5, y: (flipped ? rank : 7 - rank) + 0.5 };
+    }
+
+    // One arrow from an attacking piece to the inspected square: outline first, then the coloured fill on top.
+    function arrowFrom(attacker, target, flipped) {
+        const from = squareCenter(attacker.rank, attacker.file, flipped);
+        const to = squareCenter(target.rank, target.file, flipped);
+        const length = Math.hypot(to.x - from.x, to.y - from.y);
+        const ux = (to.x - from.x) / length;
+        const uy = (to.y - from.y) / length;
+        const start = { x: from.x + ux * 0.3, y: from.y + uy * 0.3 };
+        const tip = { x: to.x - ux * 0.26, y: to.y - uy * 0.26 };
+        const base = { x: tip.x - ux * 0.3, y: tip.y - uy * 0.3 };
+        const head = [tip, { x: base.x - uy * 0.17, y: base.y + ux * 0.17 }, { x: base.x + uy * 0.17, y: base.y - ux * 0.17 }]
+            .map(point => `${point.x},${point.y}`).join(' ');
+        const isWhite = attacker.color === 'w';
+        const group = svgElement('g', { opacity: '0.92' });
+        [[isWhite ? '#1a1a1a' : '#f4f4f0', 0.15, 0.04], [isWhite ? '#fff' : '#1a1a1a', 0.08, 0]].forEach(([color, width, grow]) => {
+            group.appendChild(svgElement('line', { x1: start.x, y1: start.y, x2: base.x, y2: base.y, stroke: color, 'stroke-width': width, 'stroke-linecap': 'round' }));
+            group.appendChild(svgElement('polygon', { points: head, fill: color, stroke: color, 'stroke-width': grow, 'stroke-linejoin': 'round' }));
+        });
+        return group;
+    }
+
+    function drawArrows(result, flipped) {
+        const { x, y } = squareCenter(selected.rank, selected.file, flipped);
+        arrowLayer.replaceChildren(svgElement('rect', {
+            x: x - 0.47, y: y - 0.47, width: 0.94, height: 0.94, fill: 'none', stroke: '#f5c518', 'stroke-width': 0.07, rx: 0.06,
+        }));
+        if (!style.arrows) return;
+        result.attackers.w.concat(result.attackers.b).forEach(attacker => arrowLayer.appendChild(arrowFrom(attacker, selected, flipped)));
+    }
+
+    function pieceLabel(piece) {
+        return `${engine.pieceName(piece.type)} ${engine.squareName(piece.rank, piece.file)}`;
+    }
+
+    function describeAttackers(list) {
+        return list.length ? list.map(pieceLabel).join(', ') : 'none';
+    }
+
+    function controlSummary(result) {
+        const white = result.attackers.w.length;
+        const black = result.attackers.b.length;
+        const owner = white === black ? (white === 0 ? 'Nobody controls it' : 'Contested') : `${colorName(white > black ? 'w' : 'b')} controls it`;
+        return `White ${white} · Black ${black}: ${owner}`;
+    }
+
+    function captureVerdict(result) {
+        const { piece, capture } = result;
+        const name = engine.pieceName(piece.type);
+        if (!capture.attacked) return { tone: 'good', title: `${colorName(piece.color)} ${name} is not attacked` };
+        if (piece.type === 'k') return { tone: 'bad', title: `${colorName(piece.color)} king is in check` };
+        const detail = capture.line.map(step => `${pieceLabel(step.attacker)} takes ${engine.pieceName(step.captured.type)}`).join(' → ');
+        const attacker = colorName(capture.by);
+        if (capture.net > 0) return { tone: 'bad', title: `Hanging: ${attacker} wins ${capture.net} ${plural(capture.net)}`, detail };
+        if (capture.net === 0) return { tone: 'neutral', title: `Even trade if ${attacker} captures`, detail };
+        return { tone: 'good', title: `Safe: capturing costs ${attacker} ${-capture.net} ${plural(-capture.net)}`, detail };
+    }
+
+    const LANDING_LABELS = { p: 'pawn', n: 'knight/bishop', r: 'rook', q: 'queen' };
+
+    function landingLine(color, safe) {
+        if (safe.length === engine.LANDING_TYPES.length) return `${colorName(color)}: any piece is safe`;
+        if (safe.length === 0) return `${colorName(color)}: no piece is safe`;
+        return `${colorName(color)}: safe for ${safe.map(type => LANDING_LABELS[type]).join(', ')}`;
+    }
+
+    function landingVerdict(result) {
+        return { tone: 'neutral', title: 'Landing a piece here', detail: [landingLine('w', result.landing.w), landingLine('b', result.landing.b)] };
+    }
+
+    function textBlock(className, text) {
+        const element = document.createElement('div');
+        element.className = className;
+        element.textContent = text;
+        return element;
+    }
+
+    function buildPanel(result) {
+        const verdict = result.piece ? captureVerdict(result) : landingVerdict(result);
+        const name = engine.squareName(selected.rank, selected.file);
+        const pieceText = result.piece ? `${colorName(result.piece.color)} ${engine.pieceName(result.piece.type)}` : 'empty';
+
+        const title = textBlock('ccm-title', '');
+        const heading = document.createElement('span');
+        heading.textContent = `${name} · ${pieceText}`;
+        const close = document.createElement('button');
+        close.className = 'ccm-close';
+        close.textContent = '×';
+        close.title = 'Close (Esc)';
+        close.addEventListener('click', clearSelection);
+        title.append(heading, close);
+
+        const panel = document.createElement('div');
+        panel.id = PANEL_ID;
+        panel.append(title, textBlock('ccm-row', controlSummary(result)));
+        [['w', 'White attackers'], ['b', 'Black attackers']].forEach(([color, label]) => {
+            const row = textBlock('ccm-row', '');
+            row.append(textBlock('ccm-label', label), textBlock('', describeAttackers(result.attackers[color])));
+            panel.appendChild(row);
+        });
+        panel.appendChild(textBlock(`ccm-verdict ccm-${verdict.tone}`, verdict.title));
+        [].concat(verdict.detail || []).forEach(line => panel.appendChild(textBlock('ccm-detail', line)));
+        panel.appendChild(textBlock('ccm-hint', 'Shift+click another square, or Esc to close. Pins are ignored.'));
+        return panel;
+    }
+
+    function removePanel() {
+        const existing = document.getElementById(PANEL_ID);
+        if (existing) existing.remove();
+    }
+
+    function renderInspector(grid, flipped) {
+        if (!selected) {
+            arrowLayer.replaceChildren();
+            removePanel();
+            return;
+        }
+        const result = engine.inspect(grid, selected.rank, selected.file);
+        drawArrows(result, flipped);
+        const panel = buildPanel(result);
+        const existing = document.getElementById(PANEL_ID);
+        if (existing && existing.textContent === panel.textContent) return;
+        removePanel();
+        document.body.appendChild(panel);
+    }
+
+    function clearSelection() {
+        selected = null;
+        if (arrowLayer) arrowLayer.replaceChildren();
+        removePanel();
+    }
+
+    function squareFromPointer(event) {
+        const rect = board.getBoundingClientRect();
+        const x = event.clientX - rect.left;
+        const y = event.clientY - rect.top;
+        if (x < 0 || y < 0 || x >= rect.width || y >= rect.height) return null;
+        const column = Math.floor((x / rect.width) * 8);
+        const row = Math.floor((y / rect.height) * 8);
+        const flipped = board.classList.contains('flipped');
+        return { file: flipped ? 7 - column : column, rank: flipped ? row : 7 - row };
+    }
+
+    // Shift+click inspects a square. The pointer events are swallowed so Chess.com does not also treat it as a move.
+    function onPointer(event) {
+        if (!enabled || !board || !event.shiftKey) return;
+        const square = squareFromPointer(event);
+        if (!square) return;
+        event.preventDefault();
+        event.stopPropagation();
+        if (event.type !== 'click') return;
+        const isSame = selected && selected.rank === square.rank && selected.file === square.file;
+        selected = isSame ? null : square;
+        render();
+    }
+
     function render() {
         if (!enabled || !board || !overlay) return;
-        const control = ChessControlEngine.computeControl(readGrid());
+        const grid = readGrid();
+        const control = ChessControlEngine.computeControl(grid);
         const flipped = board.classList.contains('flipped');
+        renderInspector(grid, flipped);
         cells.forEach(({ rank, file, cell, white, black }) => {
             const whiteCount = control.w[rank][file];
             const blackCount = control.b[rank][file];
@@ -180,8 +371,10 @@
         if (resizeObserver) resizeObserver.disconnect();
         boardObserver = null;
         resizeObserver = null;
+        clearSelection();
         if (overlay) overlay.remove();
         overlay = null;
+        arrowLayer = null;
         cells = [];
         board = null;
     }
@@ -220,7 +413,9 @@
     document.addEventListener('keydown', event => {
         const isToggleShortcut = event.altKey && event.shiftKey && event.code === 'KeyC';
         if (isToggleShortcut) chrome.storage.local.set({ [STORAGE_KEY]: !enabled });
+        if (event.key === 'Escape' && selected) clearSelection();
     });
+    ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click'].forEach(type => document.addEventListener(type, onPointer, true));
 
     setInterval(ensureAttached, 1000);
 })();
