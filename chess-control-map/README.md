@@ -53,6 +53,37 @@ In All pieces mode, "side" limits it to white or black, and "to" chooses pieces 
 readable default) or every square (adds the empty squares each piece controls, which gets busy). Alt+Shift+A flips
 All pieces on and off from the keyboard. Arrows from an inspected square are drawn thicker and on top.
 
+### Keeping a busy board readable
+
+All pieces mode can get crowded in the middlegame. Three settings fix that, and they combine:
+
+- Hover focus (on by default): move the mouse over any square and only the arrows that start or end there stay bright;
+  the rest fade out. Off the board you get a faint overview.
+- Arrow types: all, attacks only, protection only, or contested pieces (the attacks, plus protection of pieces that are
+  being attacked right now, so what is left is where the tension is).
+- Side and targets: one colour at a time, and pieces only versus every square.
+
+## Keyboard shortcuts
+
+All shortcuts work on chess.com pages while the extension is on, except when you are typing in a text box.
+A small message at the top of the page confirms each change. On a Mac, Alt is Option.
+
+| Keys | What it does |
+| --- | --- |
+| Alt+Shift+C | Turn the overlay on or off |
+| Alt+Shift+M | Cycle markers: dots, numbers, none |
+| Alt+Shift+T | Square tint on or off |
+| Alt+Shift+A | All-piece arrows on or off |
+| Alt+Shift+F | Hover focus on or off |
+| Alt+Shift+K | Cycle arrow types: all, attacks, protection, contested pieces |
+| Alt+Shift+S | Cycle arrow side: both, white, black |
+| Alt+Shift+P | Cycle arrow targets: pieces only, every square |
+| Shift+click | Inspect a square |
+| Esc | Close the inspector |
+
+The popup shows the same settings, a shortcut badge on each, and a "?" button that explains each setting with a small
+picture. Side and target are greyed out unless Arrows is set to All pieces.
+
 ## How "control" is counted
 
 A piece controls every square it attacks, including squares holding its own pieces (that is defending).

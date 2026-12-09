@@ -163,6 +163,21 @@
         return arrows;
     }
 
+    // Declutter an arrow list. kinds: 'all', 'attacks' (attacks plus controlled empty squares), 'protects',
+    // or 'contested' (attacks, plus protection of pieces that are currently attacked).
+    function filterArrows(arrows, { side = 'both', targets = 'pieces', kinds = 'all' } = {}) {
+        const key = square => square.rank * SIZE + square.file;
+        const attacked = new Set(arrows.filter(arrow => arrow.kind === 'attack').map(arrow => key(arrow.to)));
+        return arrows.filter(arrow => {
+            if (side !== 'both' && arrow.from.color !== side) return false;
+            if (targets === 'pieces' && arrow.kind === 'control') return false;
+            if (kinds === 'attacks') return arrow.kind !== 'protect';
+            if (kinds === 'protects') return arrow.kind === 'protect';
+            if (kinds === 'contested') return arrow.kind === 'attack' || (arrow.kind === 'protect' && attacked.has(key(arrow.to)));
+            return true;
+        });
+    }
+
     function inspect(grid, rank, file) {
         const piece = grid[rank][file];
         const attackers = { w: attackersOf(grid, rank, file, 'w'), b: attackersOf(grid, rank, file, 'b') };
@@ -173,7 +188,7 @@
         return { piece: null, attackers, landing: { w: safeLandings(grid, rank, file, 'w'), b: safeLandings(grid, rank, file, 'b') } };
     }
 
-    const api = { parsePieces, computeControl, attackedSquares, attackersOf, exchange, safeLandings, allArrows, inspect, squareName, pieceName, LANDING_TYPES };
+    const api = { parsePieces, computeControl, attackedSquares, attackersOf, exchange, safeLandings, allArrows, filterArrows, inspect, squareName, pieceName, LANDING_TYPES };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     root.ChessControlEngine = api;
 })(typeof self !== 'undefined' ? self : this);

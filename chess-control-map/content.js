@@ -2,7 +2,10 @@
     const STORAGE_KEY = 'controlMapEnabled';
     const OVERLAY_CLASS = 'ccm-overlay';
     const STYLE_KEY = 'controlMapStyle';
-    const DEFAULT_STYLE = { markers: 'dots', tint: 'none', arrows: 'square', arrowSide: 'both', arrowTargets: 'pieces' };
+    const DEFAULT_STYLE = {
+        markers: 'dots', tint: 'none', arrows: 'square',
+        arrowSide: 'both', arrowTargets: 'pieces', arrowKinds: 'all', arrowFocus: 'hover',
+    };
 
     // Older saved settings stored arrows as true/false.
     function normalizeStyle(saved) {
@@ -25,6 +28,8 @@
     let cells = [];
     let arrowLayer = null;
     let selected = null;
+    let hover = null;
+    let lastDraw = null;
     let boardObserver = null;
     let resizeObserver = null;
     let frameRequested = false;
@@ -195,16 +200,28 @@
         return group;
     }
 
-    function isShownInAllArrows(arrow) {
-        const sideMatches = style.arrowSide === 'both' || arrow.from.color === style.arrowSide;
-        const targetMatches = style.arrowTargets === 'squares' || arrow.kind !== 'control';
-        return sideMatches && targetMatches;
-    }
+    const FOCUS_ARROW = { outline: 0.11, shaft: 0.055, headLength: 0.24, headHalfWidth: 0.12, startGap: 0.26, endGap: 0.22, opacity: 1 };
+    const FADED_OPACITY = 0.1;
+    const OVERVIEW_OPACITY = 0.5;
+
+    const touchesSquare = (arrow, square) => square && (
+        (arrow.from.rank === square.rank && arrow.from.file === square.file)
+        || (arrow.to.rank === square.rank && arrow.to.file === square.file));
+
+    const addArrow = (arrow, flipped, look) =>
+        arrowLayer.appendChild(arrowFrom(arrow.from, arrow.to, flipped, look, arrow.kind === 'protect'));
 
     // Every piece to every square it attacks (solid) or protects (dashed), thin so the board stays readable.
+    // With hover focus on, the arrows touching the hovered square stay bright and the rest fade back.
     function drawAllArrows(grid, flipped) {
-        engine.allArrows(grid).filter(isShownInAllArrows)
-            .forEach(arrow => arrowLayer.appendChild(arrowFrom(arrow.from, arrow.to, flipped, THIN_ARROW, arrow.kind === 'protect')));
+        const arrows = engine.filterArrows(engine.allArrows(grid), { side: style.arrowSide, targets: style.arrowTargets, kinds: style.arrowKinds });
+        if (style.arrowFocus !== 'hover') {
+            arrows.forEach(arrow => addArrow(arrow, flipped, THIN_ARROW));
+            return;
+        }
+        const backdrop = { ...THIN_ARROW, opacity: hover ? FADED_OPACITY : OVERVIEW_OPACITY };
+        arrows.filter(arrow => !touchesSquare(arrow, hover)).forEach(arrow => addArrow(arrow, flipped, backdrop));
+        arrows.filter(arrow => touchesSquare(arrow, hover)).forEach(arrow => addArrow(arrow, flipped, FOCUS_ARROW));
     }
 
     function drawInspectedArrows(result, flipped) {
@@ -222,6 +239,7 @@
     }
 
     function drawArrowLayer(grid, flipped, result) {
+        lastDraw = { grid, flipped, result };
         arrowLayer.replaceChildren();
         if (style.arrows === 'all') drawAllArrows(grid, flipped);
         if (!result) return;
@@ -340,6 +358,20 @@
         return { file: flipped ? 7 - column : column, rank: flipped ? row : 7 - row };
     }
 
+    function redrawArrows() {
+        if (lastDraw && arrowLayer) drawArrowLayer(lastDraw.grid, lastDraw.flipped, lastDraw.result);
+    }
+
+    // Tracks the square under the mouse so hover focus can highlight its arrows. Only redraws when the square changes.
+    function onHover(event) {
+        if (!enabled || !board || style.arrows !== 'all' || style.arrowFocus !== 'hover') return;
+        const next = squareFromPointer(event);
+        const unchanged = next === hover || (next && hover && next.rank === hover.rank && next.file === hover.file);
+        if (unchanged) return;
+        hover = next;
+        redrawArrows();
+    }
+
     // Shift+click inspects a square. The pointer events are swallowed so Chess.com does not also treat it as a move.
     function onPointer(event) {
         if (!enabled || !board || !event.shiftKey) return;
@@ -413,6 +445,8 @@
         if (overlay) overlay.remove();
         overlay = null;
         arrowLayer = null;
+        lastDraw = null;
+        hover = null;
         cells = [];
         board = null;
     }
@@ -448,14 +482,64 @@
         if (changes[STORAGE_KEY]) setEnabled(changes[STORAGE_KEY].newValue);
     });
 
+    // Alt+Shift+letter shortcuts. Each cycles one setting through its values.
+    const CYCLE_SHORTCUTS = {
+        KeyM: { key: 'markers', label: 'Markers', values: { dots: 'Dots', numbers: 'Numbers', none: 'None' } },
+        KeyT: { key: 'tint', label: 'Square tint', values: { none: 'Off', gradient: 'Gradient' } },
+        KeyS: { key: 'arrowSide', label: 'Arrow side', values: { both: 'Both', w: 'White only', b: 'Black only' } },
+        KeyP: { key: 'arrowTargets', label: 'Arrow targets', values: { pieces: 'Pieces only', squares: 'Every square' } },
+        KeyK: { key: 'arrowKinds', label: 'Arrow types', values: { all: 'All', attacks: 'Attacks only', protects: 'Protection only', contested: 'Contested pieces' } },
+        KeyF: { key: 'arrowFocus', label: 'Hover focus', values: { hover: 'On', off: 'Off' } },
+    };
+    const ARROW_MODE_NAMES = { off: 'Off', square: 'Inspected square', all: 'All pieces' };
+    let toastTimer = null;
+
+    function showToast(message) {
+        let toast = document.getElementById('ccm-toast');
+        if (!toast) {
+            toast = document.createElement('div');
+            toast.id = 'ccm-toast';
+            toast.style.cssText = 'position:fixed;top:18px;left:50%;transform:translateX(-50%);z-index:2147483001;padding:8px 14px;'
+                + 'border-radius:8px;background:#262421;color:#f4f4f0;font:600 13px -apple-system,system-ui,sans-serif;'
+                + 'box-shadow:0 4px 16px rgba(0,0,0,.4);pointer-events:none;';
+            document.body.appendChild(toast);
+        }
+        toast.textContent = message;
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toast.remove(), 1500);
+    }
+
+    function cycleSetting({ key, label, values }) {
+        const options = Object.keys(values);
+        const next = options[(options.indexOf(style[key]) + 1) % options.length];
+        chrome.storage.local.set({ [STYLE_KEY]: { ...style, [key]: next } });
+        showToast(`${label}: ${values[next]}`);
+    }
+
+    function toggleAllArrows() {
+        const next = style.arrows === 'all' ? 'square' : 'all';
+        chrome.storage.local.set({ [STYLE_KEY]: { ...style, arrows: next } });
+        showToast(`Arrows: ${ARROW_MODE_NAMES[next]}`);
+    }
+
+    function isTypingTarget(target) {
+        return target && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName));
+    }
+
     document.addEventListener('keydown', event => {
-        const isToggleShortcut = event.altKey && event.shiftKey && event.code === 'KeyC';
-        if (isToggleShortcut) chrome.storage.local.set({ [STORAGE_KEY]: !enabled });
-        const isArrowsShortcut = event.altKey && event.shiftKey && event.code === 'KeyA';
-        if (isArrowsShortcut && enabled) chrome.storage.local.set({ [STYLE_KEY]: { ...style, arrows: style.arrows === 'all' ? 'square' : 'all' } });
         if (event.key === 'Escape' && selected) clearSelection();
+        if (!event.altKey || !event.shiftKey || isTypingTarget(event.target)) return;
+        if (event.code === 'KeyC') {
+            chrome.storage.local.set({ [STORAGE_KEY]: !enabled });
+            showToast(`Square control: ${enabled ? 'Off' : 'On'}`);
+        } else if (enabled && event.code === 'KeyA') {
+            toggleAllArrows();
+        } else if (enabled && CYCLE_SHORTCUTS[event.code]) {
+            cycleSetting(CYCLE_SHORTCUTS[event.code]);
+        }
     });
     ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click'].forEach(type => document.addEventListener(type, onPointer, true));
+    document.addEventListener('mousemove', onHover, { passive: true });
 
     setInterval(ensureAttached, 1000);
 })();

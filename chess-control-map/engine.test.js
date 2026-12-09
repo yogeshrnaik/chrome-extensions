@@ -60,4 +60,19 @@ assert.deepStrictEqual(kindsAt('e5', 'pd6'), ['attack'], 'pawn d6 attacks the kn
 assert.deepStrictEqual(kindsAt('g4', 'ne5'), ['control'], 'knight controls the empty g4');
 assert.ok(!arrows.some(a => a.from.type === 'p' && a.from.file === sq('d4')[1] && a.to.file === sq('d4')[1]), 'pawns do not attack straight ahead');
 
+const { filterArrows } = require('./engine');
+const describeArrow = a => `${a.from.type}${'abcdefgh'[a.from.file]}${a.from.rank + 1}>${'abcdefgh'[a.to.file]}${a.to.rank + 1}`;
+const names2 = list => list.map(describeArrow);
+const contested = names2(filterArrows(arrows, { kinds: 'contested' }));
+assert.ok(contested.includes('pd4>e5'), 'protection of an attacked knight stays');
+assert.ok(contested.includes('pd6>e5'), 'the attack itself stays');
+assert.ok(!contested.includes('bc3>d4'), 'protection of an unattacked pawn is hidden');
+assert.ok(filterArrows(arrows, { kinds: 'attacks' }).every(a => a.kind !== 'protect'));
+assert.ok(filterArrows(arrows, { kinds: 'protects' }).every(a => a.kind === 'protect'));
+assert.ok(filterArrows(arrows, { side: 'w' }).every(a => a.from.color === 'w'));
+assert.ok(filterArrows(arrows, { targets: 'pieces' }).every(a => a.kind !== 'control'));
+assert.ok(filterArrows(arrows, { targets: 'squares' }).some(a => a.kind === 'control'));
+const whiteOnly = names2(filterArrows(arrows, { side: 'w', kinds: 'contested' }));
+assert.ok(whiteOnly.includes('pd4>e5') && !whiteOnly.includes('pd6>e5'), 'side filter uses all attacks to decide what is contested');
+
 console.log('engine tests passed');
