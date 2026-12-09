@@ -4,18 +4,35 @@
   <meta charset="UTF-8">
   <style>
     body { width: 260px; padding: 12px; font-family: -apple-system, system-ui, sans-serif; font-size: 13px; color: #222; }
-    label { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 14px; }
+    label.toggle { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 14px; }
+    .row { display: flex; align-items: center; justify-content: space-between; margin-top: 10px; }
+    select { font: inherit; padding: 2px 4px; }
     p { margin: 10px 0 0; color: #555; line-height: 1.45; }
-    .dots { display: inline-flex; gap: 3px; vertical-align: middle; }
     .dot { width: 9px; height: 9px; border-radius: 50%; box-sizing: border-box; display: inline-block; }
     .w { background: #fff; border: 1px solid #1a1a1a; }
     .b { background: #1a1a1a; border: 1px solid #aaa; }
   </style>
 </head>
 <body>
-  <label><input type="checkbox" id="enabled"> Show square control</label>
-  <p><span class="dots"><span class="dot w"></span><span class="dot w"></span></span> bottom-left: white attackers<br>
-     <span class="dots"><span class="dot b"></span></span> bottom-right: black attackers</p>
+  <label class="toggle"><input type="checkbox" id="enabled"> Show square control</label>
+  <div class="row">
+    <label for="markers">Markers</label>
+    <select id="markers">
+      <option value="dots">Dots (one per piece)</option>
+      <option value="numbers">Numbers</option>
+      <option value="none">None</option>
+    </select>
+  </div>
+  <div class="row">
+    <label for="tint">Square tint</label>
+    <select id="tint">
+      <option value="none">Off</option>
+      <option value="gradient">Gradient (black to white)</option>
+    </select>
+  </div>
+  <p><span class="dot w"></span> bottom-left: white attackers<br>
+     <span class="dot b"></span> bottom-right: black attackers<br>
+     Tint: darker = black controls more, lighter = white controls more.</p>
   <p>Shortcut: Alt+Shift+C. Use it for review and analysis, not during a live game.</p>
   <script src="popup.js"></script>
 </body>

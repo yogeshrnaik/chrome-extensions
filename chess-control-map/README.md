@@ -1,9 +1,9 @@
 # Chess.com Square Control Map
 
-Shows how many white and black pieces attack each square, as dots at the bottom of the square.
+Shows how many white and black pieces attack each square.
 
-- White dots, bottom-left: number of white pieces attacking that square
-- Black dots, bottom-right: number of black pieces attacking that square (capped at 6 dots)
+- White marker, bottom-left: number of white pieces attacking that square
+- Black marker, bottom-right: number of black pieces attacking that square (dots cap at 6)
 - Updates automatically when the board changes (moves, clicking through the move list, flipping the board)
 
 ## Install
@@ -15,6 +15,16 @@ Shows how many white and black pieces attack each square, as dots at the bottom 
 Off by default. It runs on review and analysis pages and on bot games (`/play/computer`). It never runs on
 `/play/online`, because showing attacked squares during a game against a person counts as outside assistance
 under Chess.com's fair play rules.
+
+## Display options (in the popup)
+
+Markers and tint combine freely:
+
+- Markers: dots (one per attacker), numbers, or none
+- Square tint: off, or a gradient where black-controlled squares get darker and white-controlled squares lighter
+  (strength grows with the difference, full at 3; equal control is a mid grey)
+
+Dots with tint off is the default. Tint alone (markers none) is the cleanest look; tint with numbers gives the most information.
 
 ## How "control" is counted
 
