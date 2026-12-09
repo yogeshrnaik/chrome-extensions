@@ -52,4 +52,12 @@ const inspected = inspect(position('wne5', 'bpd6', 'wpd4'), ...sq('e5'));
 assert.strictEqual(inspected.capture.by, 'b');
 assert.strictEqual(inspected.attackers.b.length, 1);
 assert.strictEqual(inspected.attackers.w.length, 1);
+const arrows = require('./engine').allArrows(position('wne5', 'bpd6', 'wpd4', 'wbc3', 'bpf7'));
+const kindsAt = (square, from) => arrows.filter(a => a.to.rank === sq(square)[0] && a.to.file === sq(square)[1] && `${a.from.type}${'abcdefgh'[a.from.file]}${a.from.rank + 1}` === from).map(a => a.kind);
+assert.deepStrictEqual(kindsAt('f7', 'ne5'), ['attack'], 'knight attacks the pawn on f7');
+assert.deepStrictEqual(kindsAt('e5', 'pd4'), ['protect'], 'pawn d4 protects the knight on e5');
+assert.deepStrictEqual(kindsAt('e5', 'pd6'), ['attack'], 'pawn d6 attacks the knight on e5');
+assert.deepStrictEqual(kindsAt('g4', 'ne5'), ['control'], 'knight controls the empty g4');
+assert.ok(!arrows.some(a => a.from.type === 'p' && a.from.file === sq('d4')[1] && a.to.file === sq('d4')[1]), 'pawns do not attack straight ahead');
+
 console.log('engine tests passed');

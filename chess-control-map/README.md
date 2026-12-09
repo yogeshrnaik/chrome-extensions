@@ -31,8 +31,7 @@ Dots with tint off is the default. Tint alone (markers none) is the cleanest loo
 Shift+click any square (a normal click still moves pieces). A panel opens at the bottom right with:
 
 - who attacks the square, cheapest piece first
-- arrows from every attacking piece to the square, white arrows for white and dark for black (switch off with
-  "Attacker arrows" in the popup)
+- arrows from every attacking piece to the square, white arrows for white and dark for black (see Arrows below)
 - a verdict. On an occupied square it plays out the capture sequence and says whether the piece is hanging, an even
   trade, or safe (for example "Hanging: Black wins 3 points, pawn d6 takes knight"). On an empty square it says
   which piece types each side could drop there without losing material.
@@ -40,6 +39,19 @@ Shift+click any square (a normal click still moves pieces). A panel opens at the
 Shift+click the same square again, press Esc, or click the x to close it. The panel follows the position as you move
 through the game. The exchange uses piece values 1, 3, 3, 5, 9, lets either side stop when continuing loses material,
 and counts pieces that line up behind a capturer. Pins and checks are ignored, so treat it as a teaching guide, not an engine.
+
+## Arrows
+
+The "Arrows" setting in the popup has three modes:
+
+- Off: no arrows
+- Inspected square only (default): arrows from each attacker to the square you Shift+clicked
+- All pieces: thin arrows from every piece to every square it covers, without clicking anything
+
+Solid arrows mean attacking an enemy piece (or controlling an empty square); dashed arrows mean protecting your own piece.
+In All pieces mode, "side" limits it to white or black, and "to" chooses pieces only (attacks and protection, the
+readable default) or every square (adds the empty squares each piece controls, which gets busy). Alt+Shift+A flips
+All pieces on and off from the keyboard. Arrows from an inspected square are drawn thicker and on top.
 
 ## How "control" is counted
 

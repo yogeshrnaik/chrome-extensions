@@ -2,7 +2,14 @@
     const STORAGE_KEY = 'controlMapEnabled';
     const OVERLAY_CLASS = 'ccm-overlay';
     const STYLE_KEY = 'controlMapStyle';
-    const DEFAULT_STYLE = { markers: 'dots', tint: 'none', arrows: true };
+    const DEFAULT_STYLE = { markers: 'dots', tint: 'none', arrows: 'square', arrowSide: 'both', arrowTargets: 'pieces' };
+
+    // Older saved settings stored arrows as true/false.
+    function normalizeStyle(saved) {
+        const merged = { ...DEFAULT_STYLE, ...saved };
+        if (typeof merged.arrows === 'boolean') merged.arrows = merged.arrows ? 'square' : 'off';
+        return merged;
+    }
     const SVG_NS = 'http://www.w3.org/2000/svg';
     const PANEL_ID = 'ccm-panel';
     const engine = ChessControlEngine;
@@ -160,34 +167,66 @@
         return { x: (flipped ? 7 - file : file) + 0.5, y: (flipped ? rank : 7 - rank) + 0.5 };
     }
 
-    // One arrow from an attacking piece to the inspected square: outline first, then the coloured fill on top.
-    function arrowFrom(attacker, target, flipped) {
-        const from = squareCenter(attacker.rank, attacker.file, flipped);
+    const BOLD_ARROW = { outline: 0.15, shaft: 0.08, headLength: 0.3, headHalfWidth: 0.17, startGap: 0.3, endGap: 0.26, opacity: 0.92 };
+    const THIN_ARROW = { outline: 0.075, shaft: 0.035, headLength: 0.17, headHalfWidth: 0.08, startGap: 0.22, endGap: 0.2, opacity: 0.8 };
+    const DASH_PATTERN = '0.09 0.07';
+
+    // One arrow between two squares: outline first, then the coloured fill on top. Dashed means "protects".
+    function arrowFrom(piece, target, flipped, look, dashed) {
+        const from = squareCenter(piece.rank, piece.file, flipped);
         const to = squareCenter(target.rank, target.file, flipped);
         const length = Math.hypot(to.x - from.x, to.y - from.y);
         const ux = (to.x - from.x) / length;
         const uy = (to.y - from.y) / length;
-        const start = { x: from.x + ux * 0.3, y: from.y + uy * 0.3 };
-        const tip = { x: to.x - ux * 0.26, y: to.y - uy * 0.26 };
-        const base = { x: tip.x - ux * 0.3, y: tip.y - uy * 0.3 };
-        const head = [tip, { x: base.x - uy * 0.17, y: base.y + ux * 0.17 }, { x: base.x + uy * 0.17, y: base.y - ux * 0.17 }]
+        const start = { x: from.x + ux * look.startGap, y: from.y + uy * look.startGap };
+        const tip = { x: to.x - ux * look.endGap, y: to.y - uy * look.endGap };
+        const base = { x: tip.x - ux * look.headLength, y: tip.y - uy * look.headLength };
+        const wing = look.headHalfWidth;
+        const head = [tip, { x: base.x - uy * wing, y: base.y + ux * wing }, { x: base.x + uy * wing, y: base.y - ux * wing }]
             .map(point => `${point.x},${point.y}`).join(' ');
-        const isWhite = attacker.color === 'w';
-        const group = svgElement('g', { opacity: '0.92' });
-        [[isWhite ? '#1a1a1a' : '#f4f4f0', 0.15, 0.04], [isWhite ? '#fff' : '#1a1a1a', 0.08, 0]].forEach(([color, width, grow]) => {
-            group.appendChild(svgElement('line', { x1: start.x, y1: start.y, x2: base.x, y2: base.y, stroke: color, 'stroke-width': width, 'stroke-linecap': 'round' }));
+        const isWhite = piece.color === 'w';
+        const group = svgElement('g', { opacity: look.opacity });
+        [[isWhite ? '#1a1a1a' : '#f4f4f0', look.outline, look.outline / 4], [isWhite ? '#fff' : '#1a1a1a', look.shaft, 0]].forEach(([color, width, grow]) => {
+            const shaft = svgElement('line', { x1: start.x, y1: start.y, x2: base.x, y2: base.y, stroke: color, 'stroke-width': width, 'stroke-linecap': dashed ? 'butt' : 'round' });
+            if (dashed) shaft.setAttribute('stroke-dasharray', DASH_PATTERN);
+            group.appendChild(shaft);
             group.appendChild(svgElement('polygon', { points: head, fill: color, stroke: color, 'stroke-width': grow, 'stroke-linejoin': 'round' }));
         });
         return group;
     }
 
-    function drawArrows(result, flipped) {
+    function isShownInAllArrows(arrow) {
+        const sideMatches = style.arrowSide === 'both' || arrow.from.color === style.arrowSide;
+        const targetMatches = style.arrowTargets === 'squares' || arrow.kind !== 'control';
+        return sideMatches && targetMatches;
+    }
+
+    // Every piece to every square it attacks (solid) or protects (dashed), thin so the board stays readable.
+    function drawAllArrows(grid, flipped) {
+        engine.allArrows(grid).filter(isShownInAllArrows)
+            .forEach(arrow => arrowLayer.appendChild(arrowFrom(arrow.from, arrow.to, flipped, THIN_ARROW, arrow.kind === 'protect')));
+    }
+
+    function drawInspectedArrows(result, flipped) {
+        result.attackers.w.concat(result.attackers.b).forEach(attacker => {
+            const isProtecting = result.piece && attacker.color === result.piece.color;
+            arrowLayer.appendChild(arrowFrom(attacker, selected, flipped, BOLD_ARROW, isProtecting));
+        });
+    }
+
+    function drawSelectionRing(flipped) {
         const { x, y } = squareCenter(selected.rank, selected.file, flipped);
-        arrowLayer.replaceChildren(svgElement('rect', {
+        arrowLayer.appendChild(svgElement('rect', {
             x: x - 0.47, y: y - 0.47, width: 0.94, height: 0.94, fill: 'none', stroke: '#f5c518', 'stroke-width': 0.07, rx: 0.06,
         }));
-        if (!style.arrows) return;
-        result.attackers.w.concat(result.attackers.b).forEach(attacker => arrowLayer.appendChild(arrowFrom(attacker, selected, flipped)));
+    }
+
+    function drawArrowLayer(grid, flipped, result) {
+        arrowLayer.replaceChildren();
+        if (style.arrows === 'all') drawAllArrows(grid, flipped);
+        if (!result) return;
+        if (style.arrows !== 'off') drawInspectedArrows(result, flipped);
+        drawSelectionRing(flipped);
     }
 
     function pieceLabel(piece) {
@@ -271,13 +310,12 @@
     }
 
     function renderInspector(grid, flipped) {
-        if (!selected) {
-            arrowLayer.replaceChildren();
+        const result = selected ? engine.inspect(grid, selected.rank, selected.file) : null;
+        drawArrowLayer(grid, flipped, result);
+        if (!result) {
             removePanel();
             return;
         }
-        const result = engine.inspect(grid, selected.rank, selected.file);
-        drawArrows(result, flipped);
         const panel = buildPanel(result);
         const existing = document.getElementById(PANEL_ID);
         if (existing && existing.textContent === panel.textContent) return;
@@ -333,7 +371,7 @@
     }
 
     function setStyle(value) {
-        style = { ...DEFAULT_STYLE, ...value };
+        style = normalizeStyle(value);
         clearMarkers();
         render();
     }
@@ -401,7 +439,7 @@
     }
 
     chrome.storage.local.get([STORAGE_KEY, STYLE_KEY], result => {
-        style = { ...DEFAULT_STYLE, ...result[STYLE_KEY] };
+        style = normalizeStyle(result[STYLE_KEY]);
         setEnabled(result[STORAGE_KEY]);
     });
     chrome.storage.onChanged.addListener((changes, area) => {
@@ -413,6 +451,8 @@
     document.addEventListener('keydown', event => {
         const isToggleShortcut = event.altKey && event.shiftKey && event.code === 'KeyC';
         if (isToggleShortcut) chrome.storage.local.set({ [STORAGE_KEY]: !enabled });
+        const isArrowsShortcut = event.altKey && event.shiftKey && event.code === 'KeyA';
+        if (isArrowsShortcut && enabled) chrome.storage.local.set({ [STYLE_KEY]: { ...style, arrows: style.arrows === 'all' ? 'square' : 'all' } });
         if (event.key === 'Escape' && selected) clearSelection();
     });
     ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click'].forEach(type => document.addEventListener(type, onPointer, true));

@@ -145,6 +145,24 @@
         });
     }
 
+    // Every piece to every square it attacks. kind: 'attack' (enemy piece), 'protect' (own piece), 'control' (empty).
+    function allArrows(grid) {
+        const arrows = [];
+        for (let rank = 0; rank < SIZE; rank++) {
+            for (let file = 0; file < SIZE; file++) {
+                const piece = grid[rank][file];
+                if (!piece) continue;
+                const from = { color: piece.color, type: piece.type, rank, file };
+                attackedSquares(grid, rank, file).forEach(([r, f]) => {
+                    const occupant = grid[r][f];
+                    const kind = !occupant ? 'control' : occupant.color === piece.color ? 'protect' : 'attack';
+                    arrows.push({ from, to: { rank: r, file: f }, kind });
+                });
+            }
+        }
+        return arrows;
+    }
+
     function inspect(grid, rank, file) {
         const piece = grid[rank][file];
         const attackers = { w: attackersOf(grid, rank, file, 'w'), b: attackersOf(grid, rank, file, 'b') };
@@ -155,7 +173,7 @@
         return { piece: null, attackers, landing: { w: safeLandings(grid, rank, file, 'w'), b: safeLandings(grid, rank, file, 'b') } };
     }
 
-    const api = { parsePieces, computeControl, attackedSquares, attackersOf, exchange, safeLandings, inspect, squareName, pieceName, LANDING_TYPES };
+    const api = { parsePieces, computeControl, attackedSquares, attackersOf, exchange, safeLandings, allArrows, inspect, squareName, pieceName, LANDING_TYPES };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     root.ChessControlEngine = api;
 })(typeof self !== 'undefined' ? self : this);
