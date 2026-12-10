@@ -1,4 +1,4 @@
-# Chess.com Square Control Map
+# SquareSense: Chess Square Control Map
 
 Shows how many white and black pieces attack each square.
 
@@ -10,7 +10,7 @@ Shows how many white and black pieces attack each square.
 
 1. Open `chrome://extensions` and enable Developer mode
 2. Click "Load unpacked" and select this folder
-3. Open a finished game or analysis on chess.com, click the extension icon, and tick "Show square control" (or press Alt+Shift+C)
+3. Open a finished game or analysis on chess.com, click the extension icon, and switch SquareSense on (or press Alt+Shift+C)
 
 Off by default. It runs on review and analysis pages and on bot games (`/play/computer`). It never runs on
 `/play/online`, because showing attacked squares during a game against a person counts as outside assistance

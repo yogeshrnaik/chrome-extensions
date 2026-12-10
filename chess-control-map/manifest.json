@@ -1,6 +1,6 @@
 {
   "manifest_version": 3,
-  "name": "Chess.com Square Control Map",
+  "name": "SquareSense: Chess Square Control Map",
   "version": "1.0",
   "description": "Shows how many white and black pieces attack each square, using dots, numbers or a tint. For analysis and review, not live games.",
   "permissions": ["storage"],
@@ -10,6 +10,7 @@
     "128": "icon-128.png"
   },
   "action": {
+    "default_title": "SquareSense",
     "default_popup": "popup.html",
     "default_icon": {
       "16": "icon-16.png",

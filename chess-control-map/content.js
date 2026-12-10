@@ -531,7 +531,7 @@
         if (!event.altKey || !event.shiftKey || isTypingTarget(event.target)) return;
         if (event.code === 'KeyC') {
             chrome.storage.local.set({ [STORAGE_KEY]: !enabled });
-            showToast(`Square control: ${enabled ? 'Off' : 'On'}`);
+            showToast(`SquareSense: ${enabled ? 'Off' : 'On'}`);
         } else if (enabled && event.code === 'KeyA') {
             toggleAllArrows();
         } else if (enabled && CYCLE_SHORTCUTS[event.code]) {
