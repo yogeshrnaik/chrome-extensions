@@ -2,7 +2,7 @@
 
 A Chrome extension that saves everything *written* on a Zoom cloud-recording page (summary, next steps, chapters, transcript and chat) into a named folder on your computer, and remembers what it has already saved.
 
-▶️ **Watch the intro (about 1 minute):** [demo/zoom-meeting-notes-saver-demo.mp4](demo/zoom-meeting-notes-saver-demo.mp4)
+▶️ **Watch the intro (about 45 seconds):** [demo/zoom-meeting-notes-saver-demo.mp4](demo/zoom-meeting-notes-saver-demo.mp4)
 (Narrated; the video uses made-up meeting data. The source is [demo/index.html](demo/index.html).)
 
 ![Demo poster](demo/poster.png)
@@ -154,7 +154,7 @@ node ui-ids.test.js
 
 ## Re-recording the demo video
 
-`demo/index.html` is a time-driven animation (`?t=<seconds>` renders that instant; the full run is about 65 s). The video is made by rendering frames with headless Chrome and encoding them with `ffmpeg`:
+`demo/index.html` is a time-driven animation (`?t=<seconds>` renders that instant; the animation spans about 65 s; the published video time-compresses the idle stretches between narration lines and runs about 45 s; the recipe below renders the uncompressed 65 s timeline). The video is made by rendering frames with headless Chrome and encoding them with `ffmpeg`:
 
 ```
 mkdir -p frames
