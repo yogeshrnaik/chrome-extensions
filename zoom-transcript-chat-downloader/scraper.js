@@ -194,8 +194,49 @@
   }
 
   // ---- everything -----------------------------------------------------------------
+  // Zoom's transcript follows playback until the list is scrolled or the
+  // chapter/tab state is changed behind its back. Put everything back the way
+  // it was and re-seek so the page resumes following the video.
+  function snapshotView() {
+    const video = q("video");
+    const cards = qa(".smart-chapter-card");
+    return {
+      t: video ? video.currentTime : 0,
+      paused: video ? video.paused : true,
+      tab: (qa(".tab-item").find((t) => t.classList.contains("active-item")) || {}).textContent,
+      chapter: cards.findIndex((c) => /(^|\s|-)(active|selected|current)(\s|-|$)/.test(c.className)),
+    };
+  }
+
+  async function restoreView(s) {
+    if (s.tab) await selectTab(text({ textContent: s.tab }).toLowerCase().slice(0, 5));
+    const cards = qa(".smart-chapter-card");
+    if (s.chapter >= 0 && cards[s.chapter]) {
+      cards[s.chapter].click();
+      await sleep(200);
+    }
+    const video = q("video");
+    if (!video) return;
+    video.currentTime = Math.max(0, s.t + 0.05);
+    await sleep(150);
+    video.currentTime = s.t;
+    video.dispatchEvent(new Event("seeked"));
+    video.dispatchEvent(new Event("timeupdate"));
+    if (s.paused) video.pause();
+    await sleep(100);
+  }
+
   async function scrapeMeeting(onProgress) {
     const say = (s) => onProgress && onProgress(s);
+    const view = snapshotView();
+    try {
+      return await scrapeBody(say);
+    } finally {
+      await restoreView(view);
+    }
+  }
+
+  async function scrapeBody(say) {
     const meta = readMeta();
     say("summary");
     const summary = readSummary();
