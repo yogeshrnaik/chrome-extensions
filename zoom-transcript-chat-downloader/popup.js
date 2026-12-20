@@ -248,6 +248,13 @@ $("chooseFolder").onclick = openSettings;
 $("pathLink").onclick = (e) => { e.preventDefault(); openSettings(); };
 $("copyPath").onclick = () => copyPath(currentRec);
 $("openSettings").onclick = openSettings;
+chrome.storage.local.get("settings").then(({ settings }) => {
+  $("followAlong").checked = !settings || settings.followAlong !== false;
+});
+$("followAlong").onchange = async () => {
+  const { settings } = await chrome.storage.local.get("settings");
+  await chrome.storage.local.set({ settings: { ...(settings || {}), followAlong: $("followAlong").checked } });
+};
 $("settingsLink").onclick = (e) => { e.preventDefault(); openSettings(); };
 $("useDownloads").onclick = async () => {
   const { settings } = await chrome.storage.local.get("settings");

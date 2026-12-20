@@ -69,7 +69,10 @@
 
   <h2>Saved meetings <button id="fixAll" class="secondary" style="width:auto;float:right;margin:-4px 0 0;padding:3px 8px;font-size:11px;text-transform:none" hidden></button></h2>
   <div id="history"></div>
-  <div class="hint" style="margin-top:12px">Saving to: <span id="where">…</span> · <a href="#" id="settingsLink">change</a><span id="pathHint" hidden> · <a href="#" id="pathLink">add full path</a></span></div>
+  <label class="hint" style="display:flex;gap:6px;align-items:center;margin-top:12px" title="Keeps the Audio Transcript scrolled to the current line while the video plays. Use it when Zoom's own auto-scroll stalls.">
+    <input type="checkbox" id="followAlong"> Keep transcript scrolled to the playing line
+  </label>
+  <div class="hint" style="margin-top:6px">Saving to: <span id="where">…</span> · <a href="#" id="settingsLink">change</a><span id="pathHint" hidden> · <a href="#" id="pathLink">add full path</a></span></div>
   <script src="popup.js"></script>
 </body>
 </html>
