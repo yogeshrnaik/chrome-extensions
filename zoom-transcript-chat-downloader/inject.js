@@ -24,6 +24,29 @@
     } catch (_) {}
   }
 
+  // Bridge for content.js (isolated world can't see Vue internals on DOM nodes):
+  // return every row held by the transcript's virtual scroller.
+  window.addEventListener("message", (e) => {
+    const d = e.data;
+    if (e.source !== window || !d || d.source !== "zoom-tc-content" || d.type !== "transcriptItems") return;
+    let payload = null;
+    try {
+      const el = document.querySelector(".transcript-container");
+      const items = el && el.__vue__ && el.__vue__.items;
+      if (items && items.length) {
+        payload = items
+          .map((i) => i && i.item)
+          .filter((x) => x && (x.originText || x.renderHTML))
+          .map((x) => ({
+            time: x.timeStr || String(x.ts || "").split(".")[0],
+            speaker: x.username || x.originName || "",
+            text: String(x.originText || x.renderHTML).replace(/<[^>]+>/g, "").replace(/\s*\n+\s*/g, " ").trim(),
+          }));
+      }
+    } catch (_) {}
+    window.postMessage({ source: "zoom-tc-inject-reply", id: d.id, payload }, "*");
+  });
+
   const origFetch = window.fetch;
   if (origFetch) {
     window.fetch = function (...args) {

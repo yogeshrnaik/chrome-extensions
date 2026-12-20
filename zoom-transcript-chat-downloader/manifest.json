@@ -1,11 +1,14 @@
 {
   "manifest_version": 3,
-  "name": "Zoom Transcript & Chat Downloader",
-  "version": "1.0",
-  "description": "Download the full transcript and in-meeting chat from a Zoom cloud recording page.",
-  "permissions": ["activeTab"],
+  "name": "Zoom Recording Saver",
+  "version": "2.0",
+  "description": "Save a Zoom cloud recording's summary, chapters, next steps, transcript and chat into a named folder, and remember what's already saved.",
+  "permissions": ["activeTab", "downloads", "storage", "unlimitedStorage"],
+  "background": {
+    "service_worker": "background.js"
+  },
   "action": {
-    "default_title": "Download Zoom transcript & chat",
+    "default_title": "Save Zoom recording details",
     "default_popup": "popup.html",
     "default_icon": {
       "16": "icon-16.png",
@@ -27,7 +30,7 @@
     },
     {
       "matches": ["*://*.zoom.us/rec/*", "*://*.zoomgov.com/rec/*"],
-      "js": ["parsers.js", "content.js"],
+      "js": ["parsers.js", "scraper.js", "content.js"],
       "run_at": "document_idle"
     }
   ]

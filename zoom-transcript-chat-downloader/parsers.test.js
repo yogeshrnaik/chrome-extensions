@@ -43,3 +43,36 @@ const out = P.formatTxt(v, "Standup", "Transcript");
 assert.ok(out.includes("[00:01:02] Bob: Thanks, glad to be here"));
 assert.ok(P.formatVtt(v).startsWith("WEBVTT"));
 console.log("parsers: all tests passed");
+
+// ---- meeting-level helpers ----
+assert.deepStrictEqual(P.parseMeetingDate("Dec 2, 2026 03:28 PM"), { date: "2026-12-02", time: "1528" });
+assert.deepStrictEqual(P.parseMeetingDate("Jan 15, 2027 12:05 AM"), { date: "2027-01-15", time: "0005" });
+assert.deepStrictEqual(P.parseMeetingDate("Sep 9, 2026 12:00 PM"), { date: "2026-09-09", time: "1200" });
+assert.strictEqual(P.parseMeetingDate("garbage"), null);
+assert.strictEqual(P.sanitizeName('[Important] Rajan’s: Review/Plan? <x>|"y"'), "[Important] Rajan’s Review Plan x y");
+assert.strictEqual(P.sanitizeName("..hidden.."), "hidden");
+const meta = { topic: "[Important] Rajan’s Onboarding Proposal Review", dateText: "Dec 2, 2026 03:28 PM" };
+assert.strictEqual(P.folderPath(meta), "Zoom Recordings/[Important] Rajan’s Onboarding Proposal Review (2026-12-02)");
+assert.ok(P.folderPath(meta, true).endsWith("(2026-12-02 1528)"));
+assert.ok(P.folderPath({ topic: "X", dateText: "" }).endsWith("(undated)"));
+assert.strictEqual(P.meetingKey(meta), P.meetingKey({ ...meta, topic: "  " + meta.topic.toUpperCase() }));
+
+const data = {
+  url: "https://intuit.zoom.us/rec/play/abc", shareUrl: "https://intuit.zoom.us/rec/share/xyz",
+  capturedAt: "2026-12-20T10:00:00Z",
+  meta: { ...meta, extra: "Shared screen", hub: "Hub", duration: "02:18:10" },
+  summary: "Sum text", nextSteps: "1. Do it",
+  chapters: [{ start: "00:00", title: "Intro", description: "About intro" }],
+  transcript: [{ time: "00:00:01", speaker: "A", text: "hello\nthere" }],
+  chat: [{ time: "21:12", speaker: "B", text: "hi" }],
+};
+const files = P.buildFiles(data);
+assert.deepStrictEqual(files.map((f) => f.name), ["meeting.md", "transcript.txt", "chat.txt", "meeting.json"]);
+const md = files[0].content;
+for (const s of ["# [Important]", "_Shared screen_", "intuit.zoom.us/rec/play/abc", "## Summary", "Sum text", "## Next steps", "### 00:00 - Intro", "About intro"]) assert.ok(md.includes(s), s);
+assert.ok(files[1].content.includes("[00:00:01] A: hello there"));
+assert.ok(files[2].content.includes("[21:12] B: hi"));
+assert.strictEqual(JSON.parse(files[3].content).transcript.length, 1);
+assert.ok(!P.buildFiles({ ...data, chat: [] }).some((f) => f.name === "chat.txt"));
+assert.strictEqual(P.carrySpeaker([{ time: "21:12", speaker: "", text: "x" }], { normalize: false })[0].time, "21:12");
+console.log("meeting helpers: all tests passed");

@@ -3,32 +3,53 @@
 <head>
   <meta charset="utf-8">
   <style>
-    body { width: 290px; margin: 0; padding: 14px; font: 13px -apple-system, system-ui, sans-serif; color: #1f2937; }
-    h1 { font-size: 15px; margin: 0 0 4px; }
-    .sub { color: #6b7280; margin-bottom: 12px; font-size: 12px; word-break: break-word; }
-    button { width: 100%; padding: 9px; margin-bottom: 8px; border: 0; border-radius: 6px; font-size: 13px; cursor: pointer; background: #2d8cff; color: #fff; }
+    body { width: 330px; margin: 0; padding: 14px; font: 13px -apple-system, system-ui, sans-serif; color: #1f2937; }
+    h1 { font-size: 15px; margin: 0 0 8px; }
+    h2 { font-size: 12px; margin: 16px 0 6px; color: #6b7280; text-transform: uppercase; letter-spacing: .04em; }
+    .meeting { padding: 8px 10px; background: #f3f4f6; border-radius: 6px; margin-bottom: 10px; }
+    .meeting b { display: block; word-break: break-word; }
+    .meeting span { color: #6b7280; font-size: 12px; }
+    .badge { display: inline-block; padding: 1px 7px; border-radius: 9px; font-size: 11px; background: #d1fae5; color: #065f46; margin-bottom: 6px; }
+    .path { font-family: ui-monospace, monospace; font-size: 11px; word-break: break-all; color: #374151; margin: 4px 0 8px; }
+    button { width: 100%; padding: 8px; margin-bottom: 6px; border: 0; border-radius: 6px; font-size: 13px; cursor: pointer; background: #2d8cff; color: #fff; }
     button.secondary { background: #e5e7eb; color: #111827; }
     button:disabled { opacity: .55; cursor: default; }
-    label { display: block; margin: 6px 0 12px; }
-    select { margin-left: 6px; }
-    #status { min-height: 34px; font-size: 12px; color: #374151; white-space: pre-wrap; }
+    .row { display: flex; gap: 6px; } .row button { flex: 1; }
+    #status { min-height: 18px; font-size: 12px; color: #374151; white-space: pre-wrap; margin-top: 4px; }
     #status.err { color: #b91c1c; }
+    .hint { font-size: 11px; color: #6b7280; margin: -2px 0 8px; }
+    .hist { display: flex; align-items: center; gap: 8px; padding: 5px 0; border-bottom: 1px solid #e5e7eb; }
+    .hist div { flex: 1; min-width: 0; } .hist b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+    .hist span { color: #6b7280; font-size: 11px; }
+    .hist button { width: auto; margin: 0; padding: 4px 8px; font-size: 12px; }
   </style>
 </head>
 <body>
-  <h1>Zoom Transcript &amp; Chat</h1>
-  <div class="sub" id="page">Checking page…</div>
-  <label>Format
-    <select id="format">
-      <option value="txt">Text (.txt)</option>
-      <option value="json">JSON (.json)</option>
-      <option value="vtt">VTT (transcript only)</option>
-    </select>
-  </label>
-  <button id="both">Download transcript + chat</button>
-  <button id="transcript" class="secondary">Transcript only</button>
-  <button id="chat" class="secondary">Chat only</button>
+  <h1>Zoom Recording Saver</h1>
+
+  <div id="current" hidden>
+    <div class="meeting"><b id="topic"></b><span id="date"></span></div>
+    <div id="notSaved" hidden>
+      <button id="save">Save this meeting</button>
+      <div class="hint">Summary, chapters, next steps, transcript and chat → one folder.</div>
+    </div>
+    <div id="saved" hidden>
+      <span class="badge">Already saved</span>
+      <div id="savedWhen"></div>
+      <div class="path" id="path"></div>
+      <button id="show">Show in folder</button>
+      <div class="row">
+        <button id="resave" class="secondary" title="Rewrite the files from the stored copy; no scraping">Re-write files</button>
+        <button id="rescrape" class="secondary" title="Read the page again and overwrite the saved copy">Scrape again</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="offpage" hidden>Open a Zoom recording page (…zoom.us/rec/play/…) to save it. Previously saved meetings are listed below.</div>
   <div id="status"></div>
+
+  <h2>Saved meetings</h2>
+  <div id="history"></div>
   <script src="popup.js"></script>
 </body>
 </html>
