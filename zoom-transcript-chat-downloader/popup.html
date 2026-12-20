@@ -21,6 +21,8 @@
     .hist { display: flex; align-items: center; gap: 8px; padding: 5px 0; border-bottom: 1px solid #e5e7eb; }
     .hist div { flex: 1; min-width: 0; } .hist b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
     .hist span { color: #6b7280; font-size: 11px; }
+    .hist span.warn { color: #b45309; } .hist span.ok { color: #047857; }
+    .hist .acts { flex: none; display: flex; gap: 4px; }
     .hist button { width: auto; margin: 0; padding: 4px 8px; font-size: 12px; }
   </style>
 </head>
@@ -53,6 +55,7 @@
       <div class="path" id="path"></div>
       <div id="stale" class="hint" style="color:#b45309" hidden>Saved earlier to a different location. “Write to current folder” saves it to your current folder from the stored copy.</div>
       <div id="missing" class="hint" style="color:#b45309" hidden>Files not found there any more. Use “Re-write files”.</div>
+      <button id="copyPath" class="secondary" title="Copy this meeting's folder path to the clipboard" hidden>Copy path</button>
       <button id="show" title="Reveal the saved files in Finder. Nothing is read or rewritten.">Show in folder</button>
       <div class="row">
         <button id="resave" class="secondary" title="USE WHEN: you deleted or moved the files, changed the save folder, or a save failed on folder access.\n\nRecreates the files from the copy stored in the extension. Instant. Does not read the page, so it never picks up newer content.">Re-write files</button>
@@ -64,9 +67,9 @@
   <div id="offpage" hidden>Open a Zoom recording page (…zoom.us/rec/play/…) to save it. Previously saved meetings are listed below.</div>
   <div id="status"></div>
 
-  <h2>Saved meetings</h2>
+  <h2>Saved meetings <button id="fixAll" class="secondary" style="width:auto;float:right;margin:-4px 0 0;padding:3px 8px;font-size:11px;text-transform:none" hidden></button></h2>
   <div id="history"></div>
-  <div class="hint" style="margin-top:12px">Saving to: <span id="where">…</span> · <a href="#" id="settingsLink">change</a></div>
+  <div class="hint" style="margin-top:12px">Saving to: <span id="where">…</span> · <a href="#" id="settingsLink">change</a><span id="pathHint" hidden> · <a href="#" id="pathLink">add full path</a></span></div>
   <script src="popup.js"></script>
 </body>
 </html>

@@ -120,6 +120,36 @@ const mk = (topic, dateText, n = 3) => ({
   assert.strictEqual(ok.path, "Notes/Retro (2026-12-04)");
   assert.ok(root.dirs.get("Retro (2026-12-04)").files.get("transcript.txt").content.includes("l5"));
 
+  // ---- verification of saved meetings (what the popup's history list shows) ----
+  const byTopic = async (t) => (await call({ action: "list" })).find((r) => r.meta.topic === t);
+  assert.strictEqual((await byTopic("Design Review")).present, true);
+  root.dirs.delete("Design Review (2026-12-03)"); // user deletes the folder
+  const gone = await byTopic("Design Review");
+  assert.strictEqual(gone.present, false);
+  assert.strictEqual(gone.stale, false);
+  assert.strictEqual((await call({ action: "lookup", key: gone.key })).present, false);
+  assert.strictEqual((await call({ action: "resave", key: gone.key })).path, "Notes/Design Review (2026-12-03)");
+  assert.strictEqual((await byTopic("Design Review")).present, true);
+  // remove a missing record entirely
+  root.dirs.delete("Retro (2026-12-04)");
+  await call({ action: "forget", key: (await byTopic("Retro")).key });
+  assert.strictEqual(await byTopic("Retro"), undefined);
+
+  // Switch to a different folder: older fs records can't be verified there and are flagged stale
+  const other = fakeRoot("Elsewhere");
+  sandbox.ZoomTcFolder.getHandle = async () => other;
+  const moved = await byTopic("Design Review");
+  assert.strictEqual(moved.stale, true);
+  assert.strictEqual(moved.present, undefined);
+  assert.strictEqual((await call({ action: "resave", key: moved.key })).path, "Elsewhere/Design Review (2026-12-03)");
+  assert.strictEqual((await byTopic("Design Review")).stale, false);
+  assert.strictEqual((await byTopic("Design Review")).present, true);
+  // Downloads-mode records are still verified against the downloads database
+  chrome.__gone = true;
+  assert.strictEqual((await byTopic("Weekly Sync")).present, false);
+  chrome.__gone = false;
+  sandbox.ZoomTcFolder.getHandle = async () => root;
+
   // Older records (saved before the rename / destination setting) still resolve
   store.meetings.legacy = { key: "legacy", folder: "Zoom Recordings/Old (2026-01-01)", files: [], meta: { topic: "Old", dateText: "" }, savedAt: "2026-01-01T00:00:00Z", data: mk("Old", "x") };
   const legacy = (await call({ action: "list" })).find((r) => r.key === "legacy");

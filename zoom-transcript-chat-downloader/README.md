@@ -29,7 +29,15 @@ Each save is recorded in `chrome.storage.local` (including the scraped data), ke
 - **Re-write files**: recreates the files from the stored copy, no scraping,
 - **Scrape again**: reads the page again and overwrites the saved copy.
 
-If the saved files were deleted, the popup says so. The popup also lists previously saved meetings from any tab.
+Every time the popup opens, each saved meeting in the **Saved meetings** list is checked against the disk (works from any tab):
+- **✓ files found**
+- **⚠ files missing** → **Re-write** (recreates them from the stored copy, no recording page needed) or **Remove** (forget the record). A header button re-writes all affected meetings at once.
+- **saved in another location** (you changed the save folder) → **Write here**.
+
+Meetings saved into a folder that is no longer the current one can't be verified (Chrome only lets the extension look inside the currently chosen folder), so they are flagged instead of reported missing.
+
+## Copy path (optional)
+Chrome doesn't tell an extension where a picked folder lives, so it can't reveal it in Finder. In **settings → Folder path**, paste the folder's full path once (Finder: right-click the folder, hold ⌥ Option, *Copy … as Pathname*). Each saved meeting then gets a **Copy path** button (popup and Saved meetings list) that copies `<that path>/<title> (<date>)`. Picking a different folder clears the stored path.
 
 ## Folder permission
 Chrome may ask you to re-confirm access to a picked folder after a restart. The popup then shows **Folder access needs re-authorizing** → open settings → *Re-authorize access*. If a save happens without access, the scraped data is still kept; use **Re-write files** after re-authorizing.

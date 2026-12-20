@@ -12,7 +12,7 @@
     button.secondary { background: #e5e7eb; color: #111827; }
     .note { color: #6b7280; font-size: 12px; }
     #msg { min-height: 18px; margin-top: 8px; }
-    #msg.err { color: #b91c1c; }
+    #msg.err, #pathMsg.err { color: #b91c1c; }
   </style>
 </head>
 <body>
@@ -21,6 +21,14 @@
     <b>Current location</b>
     <div id="current">…</div>
     <div id="msg"></div>
+  </div>
+
+  <div class="card" id="pathCard" hidden>
+    <b>Folder path (optional)</b>
+    <input id="folderPath" type="text" placeholder="/Users/you/Documents/Zoom-Meetings" style="width:100%;box-sizing:border-box;padding:7px;margin:6px 0;font:13px ui-monospace,monospace;border:1px solid #d1d5db;border-radius:6px">
+    <button id="savePath" style="margin-top:0">Save path</button>
+    <div class="note">Chrome doesn’t tell extensions where a picked folder lives, so paste its full path once (in Finder: right-click the folder, hold ⌥ Option, choose “Copy … as Pathname”). The popup then gets a <b>Copy path</b> button for each saved meeting.</div>
+    <div id="pathMsg"></div>
   </div>
 
   <button id="choose">Choose a folder…</button>

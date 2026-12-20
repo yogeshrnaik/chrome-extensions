@@ -144,31 +144,41 @@ async function showFolder(key) {
   return { ok: false, path: slim(rec).path, error: `Files not found in ${slim(rec).path}. Open that meeting’s recording page and use “Re-write files” to recreate them.` };
 }
 
-// Adds `present` (do the files still exist?) when it can be checked cheaply.
-async function lookup(key) {
-  const rec = (await getAll())[key];
-  if (!rec) return null;
+// Do a record's files still exist? true / false, or undefined when it can't be checked
+// (no folder access, or the files were saved to a folder other than the current one).
+async function isPresent(rec, handle) {
+  if (rec.dest === "fs") {
+    if (!handle || handle.name !== rec.root) return undefined;
+    if ((await F.permission(handle, false)) !== "granted") return undefined;
+    return F.fileExists(handle, nameOf(rec), "meeting.md");
+  }
+  if (!rec.files.length) return undefined;
+  const [item] = await chrome.downloads.search({ id: rec.files[0].downloadId });
+  return !!(item && item.exists);
+}
+
+// slim record + `present` (files still there?) + `stale` (saved somewhere other than the current location).
+async function describe(rec, st, handle) {
   const out = slim(rec);
-  // Saved somewhere other than the currently configured location?
-  const st = await status();
   const recDest = rec.dest || "downloads";
   out.stale = !!st.destination && (recDest !== st.destination || (recDest === "fs" && rec.root !== st.rootName));
-  if (rec.dest === "fs") {
-    const handle = await F.getHandle();
-    if (handle && (await F.permission(handle, false)) === "granted") {
-      out.present = await F.fileExists(handle, nameOf(rec), "meeting.md");
-    }
-  } else if (rec.files.length) {
-    const [item] = await chrome.downloads.search({ id: rec.files[0].downloadId });
-    out.present = !!(item && item.exists);
-  }
+  out.present = await isPresent(rec, handle);
   return out;
 }
 
+async function lookup(key) {
+  const rec = (await getAll())[key];
+  if (!rec) return null;
+  const st = await status();
+  return describe(rec, st, st.destination === "fs" ? await F.getHandle() : null);
+}
+
+// Every saved meeting, each verified against the disk, newest first.
 async function list() {
-  return Object.values(await getAll())
-    .sort((a, b) => b.savedAt.localeCompare(a.savedAt))
-    .map(slim);
+  const st = await status();
+  const handle = st.destination === "fs" ? await F.getHandle() : null;
+  const recs = Object.values(await getAll()).sort((a, b) => b.savedAt.localeCompare(a.savedAt));
+  return Promise.all(recs.map((r) => describe(r, st, handle)));
 }
 
 async function forget(key) {

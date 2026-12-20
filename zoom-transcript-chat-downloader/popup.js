@@ -5,6 +5,23 @@ const ACTIONS = ["save", "rescrape", "resave", "show"];
 let tabId = null;
 let key = null;
 let canSave = false;
+let currentRec = null;
+let folderPath = ""; // optional full path of the picked folder (settings page)
+
+// Full path of a meeting's folder, if we can know it: picked-folder records saved in the
+// current folder, with a path entered in settings.
+function pathFor(rec) {
+  if (!rec || rec.dest !== "fs" || rec.stale || !folderPath || !rec.folderName) return null;
+  return `${folderPath.replace(/[\\/]+$/, "")}/${rec.folderName}`;
+}
+
+async function copyPath(rec) {
+  const path = pathFor(rec);
+  if (!path) return;
+  await navigator.clipboard.writeText(path);
+  setStatus(`Copied: ${path}`);
+}
+
 
 function setStatus(text, isError) {
   $("status").textContent = text;
@@ -42,16 +59,35 @@ function showRecord(rec) {
     ? "USE WHEN: you changed the save folder and want this meeting there.\n\nWrites the files into your current folder from the copy stored in the extension. Instant. Does not read the page."
     : $("resave").defaultTitle;
   $("show").hidden = rec.dest === "fs"; // Chrome can't reveal a picked folder
+  currentRec = rec;
+  $("copyPath").hidden = !pathFor(rec);
 }
 
+// Each saved meeting is verified against the disk by the background worker; offer a fix per row.
 async function renderHistory() {
   const recs = await bg({ action: "list" });
   const box = $("history");
   box.textContent = "";
   if (!recs.length) {
     box.textContent = "Nothing saved yet.";
+    $("fixAll").hidden = true;
     return;
   }
+  const needsWrite = recs.filter((r) => r.present === false || r.stale);
+  $("fixAll").hidden = !needsWrite.length;
+  $("fixAll").textContent = `Re-write ${needsWrite.length} from stored copy`;
+  $("fixAll").title = "Recreates the files of every meeting below that is missing or saved elsewhere, using the copies stored in the extension. No recording page needed.";
+  $("fixAll").onclick = async () => {
+    $("fixAll").disabled = true;
+    setStatus(`Rewriting ${needsWrite.length} meeting(s)…`);
+    for (const r of needsWrite) {
+      const res = await bg({ action: "resave", key: r.key });
+      if (res.error) { setStatus(res.error, true); break; }
+    }
+    $("fixAll").disabled = false;
+    init();
+  };
+
   for (const r of recs.slice(0, 15)) {
     const row = document.createElement("div");
     row.className = "hist";
@@ -61,18 +97,57 @@ async function renderHistory() {
     t.title = r.path;
     const s = document.createElement("span");
     s.textContent = `${r.meta.dateText} · saved ${ago(r.savedAt)}`;
-    info.append(t, s);
-    row.append(info);
-    if (r.dest !== "fs") {
+    const note = document.createElement("span");
+    note.style.display = "block";
+    if (r.present === false) {
+      note.className = "warn";
+      note.textContent = "⚠ files missing";
+    } else if (r.stale) {
+      note.className = "warn";
+      note.textContent = "saved in another location";
+    } else if (r.present === true) {
+      note.className = "ok";
+      note.textContent = "✓ files found";
+    }
+    info.append(t, s, note);
+
+    const acts = document.createElement("div");
+    acts.className = "acts";
+    const addBtn = (label, title, fn) => {
       const btn = document.createElement("button");
       btn.className = "secondary";
-      btn.textContent = "Show";
-      btn.onclick = async () => {
+      btn.textContent = label;
+      btn.title = title;
+      btn.onclick = fn;
+      acts.append(btn);
+    };
+    if (r.present === false || r.stale) {
+      addBtn(
+        r.stale && r.present !== false ? "Write here" : "Re-write",
+        "Recreates the files in your current save location from the copy stored in the extension. No recording page needed.",
+        async () => {
+          const res = await bg({ action: "resave", key: r.key });
+          if (res.error) setStatus(res.error, true);
+          init();
+        }
+      );
+    }
+    if (r.present === false) {
+      addBtn("Remove", "Forget this record (the files are already gone). You can save the meeting again from its recording page.", async () => {
+        await bg({ action: "forget", key: r.key });
+        init();
+      });
+    }
+    if (pathFor(r) && r.present !== false) {
+      addBtn("Copy path", pathFor(r), () => copyPath(r));
+    }
+    if (r.present === true && r.dest !== "fs") {
+      addBtn("Show", "Reveal the saved files in Finder.", async () => {
         const res = await bg({ action: "showFolder", key: r.key });
         if (!res.ok) setStatus(res.error || "Could not open.", true);
-      };
-      row.append(btn);
+      });
     }
+    row.append(info, acts);
     box.append(row);
   }
 }
@@ -121,13 +196,15 @@ chrome.runtime.onMessage.addListener((msg) => {
 
 // Decide which panel to show based on where (and whether) saving is configured.
 async function init() {
-  renderHistory();
   const st = await bg({ action: "status" });
   $("setup").hidden = !!st.destination;
   $("reauth").hidden = !(st.destination === "fs" && st.permission !== "granted");
   $("reauthText").textContent = `Chrome needs you to confirm access to “${st.rootName || "your folder"}” again.`;
   $("where").textContent = !st.destination ? "not set up" : st.destination === "fs" ? `folder “${st.rootName}”` : "Downloads/Zoom Meeting Notes";
   canSave = !!st.destination && st.permission === "granted";
+  folderPath = ((await chrome.storage.local.get("settings")).settings || {}).folderPath || "";
+  $("pathHint").hidden = !(st.destination === "fs" && !folderPath);
+  renderHistory();
 
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   tabId = tab && tab.id;
@@ -168,6 +245,8 @@ $("resave").onclick = async () => {
 // dialog takes focus), so it lives on the options page.
 const openSettings = () => chrome.runtime.openOptionsPage();
 $("chooseFolder").onclick = openSettings;
+$("pathLink").onclick = (e) => { e.preventDefault(); openSettings(); };
+$("copyPath").onclick = () => copyPath(currentRec);
 $("openSettings").onclick = openSettings;
 $("settingsLink").onclick = (e) => { e.preventDefault(); openSettings(); };
 $("useDownloads").onclick = async () => {
