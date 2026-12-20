@@ -2,8 +2,8 @@
 
 A Chrome extension that saves everything *written* on a Zoom cloud-recording page (summary, next steps, chapters, transcript and chat) into a named folder on your computer, and remembers what it has already saved.
 
-▶️ **Watch the 1-minute intro:** [demo/zoom-meeting-notes-saver-demo.mp4](demo/zoom-meeting-notes-saver-demo.mp4)
-(The video uses made-up meeting data. The source is [demo/index.html](demo/index.html).)
+▶️ **Watch the intro (about 1 minute):** [demo/zoom-meeting-notes-saver-demo.mp4](demo/zoom-meeting-notes-saver-demo.mp4)
+(Narrated; the video uses made-up meeting data. The source is [demo/index.html](demo/index.html).)
 
 ![Demo poster](demo/poster.png)
 
@@ -11,11 +11,13 @@ A Chrome extension that saves everything *written* on a Zoom cloud-recording pag
 
 ## The problem
 
-A Zoom cloud recording page holds the useful parts of a meeting: an AI summary, next steps, smart chapters, a ~1,000-line transcript and the chat. All of it sits inside a web page that:
+You ask the host of a Zoom meeting to send you the recording. They send a link. It opens a page with the summary, transcript and chat.
 
-- needs a sign-in or passcode, and whose share links can expire,
-- shows the summary truncated and the transcript in a virtual scroller, so select-all and copy-paste miss most of it,
-- gives you no way to keep, search or hand over those notes outside Zoom.
+But you can't copy them out:
+
+- There is no copy or export button for the transcript or chat.
+- Selecting the text by hand is slow and tricky: the transcript is a long scrolling list (~1,000 lines), so a drag-select misses most of it.
+- The page needs a sign-in or passcode, and the link can expire. So the notes can disappear.
 
 ## How this solves it
 
@@ -152,11 +154,11 @@ node ui-ids.test.js
 
 ## Re-recording the demo video
 
-`demo/index.html` is a time-driven animation (`?t=<seconds>` renders that instant; the full run is about 58 s). The video is made by rendering frames with headless Chrome and encoding them with `ffmpeg`:
+`demo/index.html` is a time-driven animation (`?t=<seconds>` renders that instant; the full run is about 65 s). The video is made by rendering frames with headless Chrome and encoding them with `ffmpeg`:
 
 ```
 mkdir -p frames
-for i in $(seq 0 695); do
+for i in $(seq 0 779); do
   t=$(python3 -c "print($i/12)")
   "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new --hide-scrollbars \
     --window-size=1280,720 --screenshot=frames/f$(printf %04d $i).png "file://$PWD/demo/index.html?t=$t"
