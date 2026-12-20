@@ -28,7 +28,26 @@
   // return every row held by the transcript's virtual scroller.
   window.addEventListener("message", (e) => {
     const d = e.data;
-    if (e.source !== window || !d || d.source !== "zoom-tc-content" || d.type !== "transcriptItems") return;
+    if (e.source !== window || !d || d.source !== "zoom-tc-content") return;
+    if (d.type === "resumeAutoScroll") {
+      // Zoom's transcript component turns autoScroll off when the list is
+      // scrolled by anything but playback; turn it back on.
+      let ok = false;
+      try {
+        const el = document.querySelector(".transcript-container");
+        for (let vm = el && el.__vue__; vm; vm = vm.$parent) {
+          if (typeof vm.resumeAutoScroll === "function") {
+            vm.resumeAutoScroll();
+            vm.autoScroll = true;
+            ok = true;
+            break;
+          }
+        }
+      } catch (_) {}
+      window.postMessage({ source: "zoom-tc-inject-reply", id: d.id, payload: ok }, "*");
+      return;
+    }
+    if (d.type !== "transcriptItems") return;
     let payload = null;
     try {
       const el = document.querySelector(".transcript-container");

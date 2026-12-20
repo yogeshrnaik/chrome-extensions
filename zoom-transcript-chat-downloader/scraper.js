@@ -216,14 +216,18 @@
       await sleep(200);
     }
     const video = q("video");
-    if (!video) return;
+    if (!video) {
+      await askMainWorld("resumeAutoScroll");
+      return;
+    }
     video.currentTime = Math.max(0, s.t + 0.05);
     await sleep(150);
     video.currentTime = s.t;
     video.dispatchEvent(new Event("seeked"));
     video.dispatchEvent(new Event("timeupdate"));
     if (s.paused) video.pause();
-    await sleep(100);
+    await sleep(400); // let scroll events from the restore settle first
+    await askMainWorld("resumeAutoScroll");
   }
 
   async function scrapeMeeting(onProgress) {
