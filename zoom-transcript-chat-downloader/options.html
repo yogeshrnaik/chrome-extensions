@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Zoom Meeting Notes – Settings</title>
+  <style>
+    body { max-width: 560px; margin: 32px auto; padding: 0 16px; font: 14px -apple-system, system-ui, sans-serif; color: #1f2937; line-height: 1.45; }
+    h1 { font-size: 20px; }
+    .card { padding: 14px 16px; background: #f3f4f6; border-radius: 8px; margin: 16px 0; }
+    .card b { display: block; margin-bottom: 4px; }
+    button { padding: 8px 14px; margin: 6px 8px 0 0; border: 0; border-radius: 6px; font-size: 13px; cursor: pointer; background: #2d8cff; color: #fff; }
+    button.secondary { background: #e5e7eb; color: #111827; }
+    .note { color: #6b7280; font-size: 12px; }
+    #msg { min-height: 18px; margin-top: 8px; }
+    #msg.err { color: #b91c1c; }
+  </style>
+</head>
+<body>
+  <h1>Where should meeting notes be saved?</h1>
+  <div class="card">
+    <b>Current location</b>
+    <div id="current">…</div>
+    <div id="msg"></div>
+  </div>
+
+  <button id="choose">Choose a folder…</button>
+  <button id="reauth" class="secondary" hidden>Re-authorize access</button>
+  <button id="downloads" class="secondary">Use Downloads instead</button>
+
+  <p class="note">
+    Pick any folder (the picker has a “New Folder” button, e.g. create “Zoom Meeting Notes” in Documents).
+    Each meeting is saved in its own subfolder named “&lt;title&gt; (&lt;date&gt;)”.
+    Chrome only shows the extension the folder’s name, not its full path. If Chrome asks again after a restart, use “Re-authorize access”.
+    “Use Downloads” saves to <code>Downloads/Zoom Meeting Notes/</code>, since extensions can’t write outside a folder you pick.
+  </p>
+  <script src="parsers.js"></script>
+  <script src="folder.js"></script>
+  <script src="options.js"></script>
+</body>
+</html>

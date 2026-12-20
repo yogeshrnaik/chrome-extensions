@@ -1,89 +1,168 @@
-// Service worker: writes each meeting into Downloads/Zoom Recordings/<title> (<date>)/
-// and remembers what was saved (including the scraped data) in chrome.storage.local,
-// so a repeat visit never needs to scrape again.
-importScripts("parsers.js");
+// Service worker: writes each meeting into <chosen folder>/<title> (<date>)/
+// (or Downloads/Zoom Meeting Notes/... if the user chose Downloads), and remembers
+// what was saved, including the scraped data, in chrome.storage.local so a repeat
+// visit never needs to scrape again.
+importScripts("parsers.js", "folder.js");
 const P = self.ZoomTcParsers;
+const F = self.ZoomTcFolder;
 
 const getAll = async () => (await chrome.storage.local.get("meetings")).meetings || {};
 const putAll = (meetings) => chrome.storage.local.set({ meetings });
 
-// Records sent to the popup omit the (large) scraped data.
-const slim = (rec) => {
-  const { data, ...rest } = rec;
-  return { ...rest, counts: data && { transcript: data.transcript.length, chat: data.chat.length, chapters: data.chapters.length } };
-};
+const MSG_PERMISSION =
+  "Access to the save folder needs to be re-authorized (open the extension’s settings). The scraped data is kept; use “Re-write files” afterwards.";
+const MSG_NOT_CONFIGURED = "Choose where to save first (open the extension popup and set up a folder).";
 
-function writeFile(folder, file) {
+// ---- destination -----------------------------------------------------------
+async function getDestination() {
+  const { settings } = await chrome.storage.local.get("settings");
+  return (settings && settings.destination) || null; // 'fs' | 'downloads' | null
+}
+
+// What the popup needs before it lets the user save.
+async function status() {
+  const destination = await getDestination();
+  if (destination !== "fs") return { destination, permission: destination ? "granted" : null };
+  const handle = await F.getHandle();
+  if (!handle) return { destination: null, permission: null };
+  return { destination, rootName: handle.name, permission: await F.permission(handle, false) };
+}
+
+// ---- writing -----------------------------------------------------------------
+function writeDownload(path, file) {
   return chrome.downloads.download({
     url: `data:${file.mime};charset=utf-8,${encodeURIComponent(file.content)}`,
-    filename: `${folder}/${file.name}`,
+    filename: `${path}/${file.name}`,
     conflictAction: "overwrite",
     saveAs: false,
   });
 }
 
-async function writeAll(folder, data) {
-  const files = [];
-  for (const f of P.buildFiles(data)) files.push({ name: f.name, downloadId: await writeFile(folder, f) });
-  return files;
+// Returns where the files ended up. Throws Error("PERMISSION") / Error("NOT_CONFIGURED").
+async function writeAll(folderName, data) {
+  const dest = await getDestination();
+  if (!dest) throw new Error("NOT_CONFIGURED");
+  const files = P.buildFiles(data);
+
+  if (dest === "downloads") {
+    const path = `${P.BASE_FOLDER}/${folderName}`;
+    const written = [];
+    for (const f of files) written.push({ name: f.name, downloadId: await writeDownload(path, f) });
+    return { dest, root: "Downloads", files: written };
+  }
+
+  const handle = await F.getHandle();
+  if (!handle) throw new Error("NOT_CONFIGURED");
+  if ((await F.permission(handle, false)) !== "granted") throw new Error("PERMISSION");
+  await F.writeFiles(handle, folderName, files);
+  return { dest, root: handle.name, files: files.map((f) => ({ name: f.name })) };
 }
 
+function friendly(err) {
+  if (err.message === "PERMISSION") return MSG_PERMISSION;
+  if (err.message === "NOT_CONFIGURED") return MSG_NOT_CONFIGURED;
+  return `Could not write the files: ${err.message}`;
+}
+
+// ---- records -----------------------------------------------------------------
+const nameOf = (rec) => rec.folderName || (rec.folder || "").split("/").pop(); // older records only had `folder`
+
+// Records sent to the popup omit the (large) scraped data.
+const slim = (rec) => {
+  const { data, ...rest } = rec;
+  return {
+    ...rest,
+    path: rec.dest === "fs" ? `${rec.root}/${nameOf(rec)}` : `Downloads/${rec.folder || `${P.BASE_FOLDER}/${nameOf(rec)}`}`,
+    counts: data && { transcript: data.transcript.length, chat: data.chat.length, chapters: data.chapters.length },
+  };
+};
+
 // Two different meetings with the same title and date get the time appended.
-function chooseFolder(meta, key, all) {
-  const plain = P.folderPath(meta, false);
-  const clash = Object.values(all).some((r) => r.key !== key && r.folder === plain);
-  return clash ? P.folderPath(meta, true) : plain;
+function chooseFolderName(meta, key, all) {
+  const plain = P.folderName(meta, false);
+  const clash = Object.values(all).some((r) => r.key !== key && nameOf(r) === plain);
+  return clash ? P.folderName(meta, true) : plain;
 }
 
 async function save(data) {
   const all = await getAll();
   const key = P.meetingKey(data.meta);
   const prev = all[key];
-  const folder = prev ? prev.folder : chooseFolder(data.meta, key, all);
-  const files = await writeAll(folder, data);
-  all[key] = {
+  const now = new Date().toISOString();
+  const rec = {
     key,
-    folder,
-    files,
+    folderName: prev ? nameOf(prev) : chooseFolderName(data.meta, key, all),
+    dest: null,
+    root: null,
+    files: [],
     url: data.url,
     meta: data.meta,
-    firstSavedAt: prev ? prev.firstSavedAt : new Date().toISOString(),
-    savedAt: new Date().toISOString(),
+    firstSavedAt: prev ? prev.firstSavedAt : now,
+    savedAt: now,
     scrapeCount: (prev ? prev.scrapeCount : 0) + 1,
     data,
   };
+  // Store the scraped data first so a failed write never loses it.
+  all[key] = rec;
   await putAll(all);
-  return slim(all[key]);
+  try {
+    Object.assign(rec, await writeAll(rec.folderName, data));
+  } catch (err) {
+    return { error: friendly(err) };
+  }
+  await putAll(all);
+  return slim(rec);
 }
 
 async function resaveFromStore(key) {
   const all = await getAll();
   const rec = all[key];
   if (!rec || !rec.data) return { error: "Nothing stored for this meeting." };
-  rec.files = await writeAll(rec.folder, rec.data);
+  try {
+    Object.assign(rec, await writeAll(nameOf(rec), rec.data));
+  } catch (err) {
+    return { error: friendly(err) };
+  }
   rec.rewrittenAt = new Date().toISOString();
   await putAll(all);
   return slim(rec);
 }
 
+// Downloads-mode files can be revealed in Finder; a picked folder can't (Chrome hides its full path).
 async function showFolder(key) {
   const rec = (await getAll())[key];
   if (!rec) return { error: "Not saved yet." };
+  if (rec.dest === "fs") return { ok: false, path: slim(rec).path, error: `Saved in “${slim(rec).path}”. Chrome doesn’t let extensions open it from here.` };
   for (const f of rec.files) {
     const [item] = await chrome.downloads.search({ id: f.downloadId });
     if (item && item.exists) {
       chrome.downloads.show(f.downloadId);
-      return { ok: true, path: rec.folder };
+      return { ok: true, path: slim(rec).path };
     }
   }
-  // Files were moved or deleted since saving.
   chrome.downloads.showDefaultFolder();
-  return { ok: false, path: rec.folder, error: "Files not found where they were saved. Use “Re-write files” to recreate them." };
+  return { ok: false, path: slim(rec).path, error: `Files not found in ${slim(rec).path}. Open that meeting’s recording page and use “Re-write files” to recreate them.` };
 }
 
+// Adds `present` (do the files still exist?) when it can be checked cheaply.
 async function lookup(key) {
   const rec = (await getAll())[key];
-  return rec ? slim(rec) : null;
+  if (!rec) return null;
+  const out = slim(rec);
+  // Saved somewhere other than the currently configured location?
+  const st = await status();
+  const recDest = rec.dest || "downloads";
+  out.stale = !!st.destination && (recDest !== st.destination || (recDest === "fs" && rec.root !== st.rootName));
+  if (rec.dest === "fs") {
+    const handle = await F.getHandle();
+    if (handle && (await F.permission(handle, false)) === "granted") {
+      out.present = await F.fileExists(handle, nameOf(rec), "meeting.md");
+    }
+  } else if (rec.files.length) {
+    const [item] = await chrome.downloads.search({ id: rec.files[0].downloadId });
+    out.present = !!(item && item.exists);
+  }
+  return out;
 }
 
 async function list() {
@@ -100,6 +179,7 @@ async function forget(key) {
 }
 
 const handlers = {
+  status: () => status(),
   save: (m) => save(m.data),
   lookup: (m) => lookup(m.key),
   list: () => list(),

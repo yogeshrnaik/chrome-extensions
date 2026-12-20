@@ -1,7 +1,10 @@
 const $ = (id) => document.getElementById(id);
 const bg = (msg) => chrome.runtime.sendMessage(msg);
+$("resave").defaultTitle = $("resave").title;
+const ACTIONS = ["save", "rescrape", "resave", "show"];
 let tabId = null;
 let key = null;
+let canSave = false;
 
 function setStatus(text, isError) {
   $("status").textContent = text;
@@ -22,6 +25,8 @@ function pageMsg(msg) {
   });
 }
 
+const setBusy = (busy) => ACTIONS.forEach((id) => ($(id).disabled = busy || !canSave));
+
 function showRecord(rec) {
   $("notSaved").hidden = !!rec;
   $("saved").hidden = !rec;
@@ -29,7 +34,14 @@ function showRecord(rec) {
   const c = rec.counts || {};
   $("savedWhen").textContent =
     `${ago(rec.savedAt)} · ${c.transcript ?? "?"} transcript lines, ${c.chat ?? 0} chat messages, ${c.chapters ?? 0} chapters`;
-  $("path").textContent = `Downloads/${rec.folder}`;
+  $("path").textContent = rec.path;
+  $("missing").hidden = rec.present !== false || !!rec.stale;
+  $("stale").hidden = !rec.stale;
+  $("resave").textContent = rec.stale ? "Write to current folder" : "Re-write files";
+  $("resave").title = rec.stale
+    ? "USE WHEN: you changed the save folder and want this meeting there.\n\nWrites the files into your current folder from the copy stored in the extension. Instant. Does not read the page."
+    : $("resave").defaultTitle;
+  $("show").hidden = rec.dest === "fs"; // Chrome can't reveal a picked folder
 }
 
 async function renderHistory() {
@@ -46,19 +58,37 @@ async function renderHistory() {
     const info = document.createElement("div");
     const t = document.createElement("b");
     t.textContent = r.meta.topic;
-    t.title = r.meta.topic;
+    t.title = r.path;
     const s = document.createElement("span");
     s.textContent = `${r.meta.dateText} · saved ${ago(r.savedAt)}`;
     info.append(t, s);
-    const btn = document.createElement("button");
-    btn.className = "secondary";
-    btn.textContent = "Show";
-    btn.onclick = async () => {
-      const res = await bg({ action: "showFolder", key: r.key });
-      if (!res.ok) setStatus(`${res.error || "Could not open."}\nDownloads/${res.path || ""}`, true);
-    };
-    row.append(info, btn);
+    row.append(info);
+    if (r.dest !== "fs") {
+      const btn = document.createElement("button");
+      btn.className = "secondary";
+      btn.textContent = "Show";
+      btn.onclick = async () => {
+        const res = await bg({ action: "showFolder", key: r.key });
+        if (!res.ok) setStatus(res.error || "Could not open.", true);
+      };
+      row.append(btn);
+    }
     box.append(row);
+  }
+}
+
+const ZOOM_REC = /^https?:\/\/[^/]*\.(zoom\.us|zoomgov\.com)\/rec\//;
+
+// Tabs opened before the extension was (re)loaded have no content script. Inject it now
+// (activeTab covers the tab the popup was opened on), so no manual reload is needed.
+async function injectIfNeeded(tab) {
+  if (!tab || !ZOOM_REC.test(tab.url || "")) return false;
+  try {
+    await chrome.scripting.executeScript({ target: { tabId }, files: ["inject.js"], world: "MAIN" });
+    await chrome.scripting.executeScript({ target: { tabId }, files: ["parsers.js", "scraper.js", "content.js"] });
+    return true;
+  } catch (_) {
+    return false;
   }
 }
 
@@ -73,14 +103,15 @@ async function ping() {
 }
 
 async function runScrape() {
-  ["save", "rescrape", "resave", "show"].forEach((id) => ($(id).disabled = true));
+  setBusy(true);
   setStatus("Reading the page… keep this tab open.");
   const res = await pageMsg({ action: "scrapeAndSave" });
-  ["save", "rescrape", "resave", "show"].forEach((id) => ($(id).disabled = false));
+  setBusy(false);
   if (!res) return setStatus("Could not reach the page. Reload the Zoom tab and try again.", true);
-  if (res.error || (res.record && res.record.error)) return setStatus(res.error || res.record.error, true);
+  const err = res.error || (res.record && res.record.error);
+  if (err) return setStatus(err, true);
   showRecord(res.record);
-  setStatus(`Saved to Downloads/${res.record.folder}`);
+  setStatus(`Saved to ${res.record.path}`);
   renderHistory();
 }
 
@@ -88,34 +119,64 @@ chrome.runtime.onMessage.addListener((msg) => {
   if (msg.action === "progress") setStatus(`Reading ${msg.stage}…`);
 });
 
+// Decide which panel to show based on where (and whether) saving is configured.
 async function init() {
   renderHistory();
+  const st = await bg({ action: "status" });
+  $("setup").hidden = !!st.destination;
+  $("reauth").hidden = !(st.destination === "fs" && st.permission !== "granted");
+  $("reauthText").textContent = `Chrome needs you to confirm access to “${st.rootName || "your folder"}” again.`;
+  $("where").textContent = !st.destination ? "not set up" : st.destination === "fs" ? `folder “${st.rootName}”` : "Downloads/Zoom Meeting Notes";
+  canSave = !!st.destination && st.permission === "granted";
+
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   tabId = tab && tab.id;
-  const page = tabId != null ? await ping() : null;
+  let page = tabId != null ? await ping() : null;
+  if (!page && (await injectIfNeeded(tab))) page = await ping();
   if (!page) {
+    const onZoom = tab && ZOOM_REC.test(tab.url || "");
+    $("offpage").textContent = onZoom
+      ? "Couldn’t read this recording page yet. Wait for it to finish loading, or reload the tab, then reopen this popup."
+      : "Open a Zoom recording page (…zoom.us/rec/play/…) to save it. Previously saved meetings are listed below.";
     $("offpage").hidden = false;
     return;
   }
+  $("offpage").hidden = true;
   key = page.key;
-  $("current").hidden = false;
+  $("current").hidden = !st.destination;
   $("topic").textContent = page.meta.topic;
   $("date").textContent = [page.meta.dateText, page.meta.duration, page.meta.hub].filter(Boolean).join(" · ");
   showRecord(await bg({ action: "lookup", key }));
+  setBusy(false);
 }
 
 $("save").onclick = runScrape;
 $("rescrape").onclick = runScrape;
 $("show").onclick = async () => {
   const res = await bg({ action: "showFolder", key });
-  if (!res.ok) setStatus(`${res.error || "Could not open."}`, true);
+  if (!res.ok) setStatus(res.error || "Could not open.", true);
 };
 $("resave").onclick = async () => {
   setStatus("Rewriting files from the stored copy…");
   const rec = await bg({ action: "resave", key });
   if (rec.error) return setStatus(rec.error, true);
   showRecord(rec);
-  setStatus(`Files rewritten in Downloads/${rec.folder} (no scraping needed).`);
+  setStatus(`Files rewritten in ${rec.path} (no scraping needed).`);
 };
+
+// Setup / settings. The folder picker can't run inside a popup (it closes when the
+// dialog takes focus), so it lives on the options page.
+const openSettings = () => chrome.runtime.openOptionsPage();
+$("chooseFolder").onclick = openSettings;
+$("openSettings").onclick = openSettings;
+$("settingsLink").onclick = (e) => { e.preventDefault(); openSettings(); };
+$("useDownloads").onclick = async () => {
+  const { settings } = await chrome.storage.local.get("settings");
+  await chrome.storage.local.set({ settings: { ...(settings || {}), destination: "downloads" } });
+  init();
+};
+
+// Coming back from the settings tab: refresh.
+chrome.storage.onChanged.addListener((changes) => { if (changes.settings) init(); });
 
 init();

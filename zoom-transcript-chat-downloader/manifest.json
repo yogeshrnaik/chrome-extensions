@@ -1,14 +1,20 @@
 {
   "manifest_version": 3,
-  "name": "Zoom Recording Saver",
+  "name": "Zoom Meeting Notes Saver",
   "version": "2.0",
-  "description": "Save a Zoom cloud recording's summary, chapters, next steps, transcript and chat into a named folder, and remember what's already saved.",
-  "permissions": ["activeTab", "downloads", "storage", "unlimitedStorage"],
+  "description": "Save a Zoom cloud recording page's summary, chapters, next steps, transcript and chat into a folder you choose, and remember what's already saved.",
+  "permissions": [
+    "activeTab",
+    "downloads",
+    "storage",
+    "unlimitedStorage",
+    "scripting"
+  ],
   "background": {
     "service_worker": "background.js"
   },
   "action": {
-    "default_title": "Save Zoom recording details",
+    "default_title": "Save Zoom meeting notes",
     "default_popup": "popup.html",
     "default_icon": {
       "16": "icon-16.png",
@@ -23,15 +29,31 @@
   },
   "content_scripts": [
     {
-      "matches": ["*://*.zoom.us/rec/*", "*://*.zoomgov.com/rec/*"],
-      "js": ["inject.js"],
+      "matches": [
+        "*://*.zoom.us/rec/*",
+        "*://*.zoomgov.com/rec/*"
+      ],
+      "js": [
+        "inject.js"
+      ],
       "run_at": "document_start",
       "world": "MAIN"
     },
     {
-      "matches": ["*://*.zoom.us/rec/*", "*://*.zoomgov.com/rec/*"],
-      "js": ["parsers.js", "scraper.js", "content.js"],
+      "matches": [
+        "*://*.zoom.us/rec/*",
+        "*://*.zoomgov.com/rec/*"
+      ],
+      "js": [
+        "parsers.js",
+        "scraper.js",
+        "content.js"
+      ],
       "run_at": "document_idle"
     }
-  ]
+  ],
+  "options_ui": {
+    "page": "options.html",
+    "open_in_tab": true
+  }
 }

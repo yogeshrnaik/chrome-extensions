@@ -52,7 +52,7 @@ assert.strictEqual(P.parseMeetingDate("garbage"), null);
 assert.strictEqual(P.sanitizeName('[Important] Rajan’s: Review/Plan? <x>|"y"'), "[Important] Rajan’s Review Plan x y");
 assert.strictEqual(P.sanitizeName("..hidden.."), "hidden");
 const meta = { topic: "[Important] Rajan’s Onboarding Proposal Review", dateText: "Dec 2, 2026 03:28 PM" };
-assert.strictEqual(P.folderPath(meta), "Zoom Recordings/[Important] Rajan’s Onboarding Proposal Review (2026-12-02)");
+assert.strictEqual(P.folderPath(meta), "Zoom Meeting Notes/[Important] Rajan’s Onboarding Proposal Review (2026-12-02)");
 assert.ok(P.folderPath(meta, true).endsWith("(2026-12-02 1528)"));
 assert.ok(P.folderPath({ topic: "X", dateText: "" }).endsWith("(undated)"));
 assert.strictEqual(P.meetingKey(meta), P.meetingKey({ ...meta, topic: "  " + meta.topic.toUpperCase() }));

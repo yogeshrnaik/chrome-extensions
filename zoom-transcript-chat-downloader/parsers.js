@@ -107,7 +107,7 @@
   }
 
   // ---- meeting-level helpers (folder naming, memory key, output files) ----
-  const BASE_FOLDER = "Zoom Recordings";
+  const BASE_FOLDER = "Zoom Meeting Notes";
 
   function sanitizeName(s) {
     return String(s || "")
@@ -139,11 +139,17 @@
     return `${(meta.topic || "").trim()}|${(meta.dateText || "").trim()}`.toLowerCase();
   }
 
-  function folderPath(meta, withTime) {
+  // "<title> (<date>)": the per-meeting folder name.
+  function folderName(meta, withTime) {
     const d = parseMeetingDate(meta.dateText);
-    const name = sanitizeName(meta.topic) || "Zoom recording";
+    const name = sanitizeName(meta.topic) || "Zoom meeting";
     const stamp = d ? `${d.date}${withTime ? " " + d.time : ""}` : "undated";
-    return `${BASE_FOLDER}/${name} (${stamp})`;
+    return `${name} (${stamp})`;
+  }
+
+  // Path used when saving under Downloads (extensions can't write elsewhere).
+  function folderPath(meta, withTime) {
+    return `${BASE_FOLDER}/${folderName(meta, withTime)}`;
   }
 
   function formatMeetingMd(data) {
@@ -214,7 +220,7 @@
   const api = {
     parseVtt, parseChatText, isChatLog, parseLines, carrySpeaker,
     formatTxt, formatVtt, normalizeTime, TIME_RE,
-    sanitizeName, parseMeetingDate, meetingKey, folderPath, formatMeetingMd, buildFiles, BASE_FOLDER,
+    sanitizeName, parseMeetingDate, meetingKey, folderName, folderPath, formatMeetingMd, buildFiles, BASE_FOLDER,
   };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.ZoomTcParsers = api;

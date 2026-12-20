@@ -25,22 +25,38 @@
   </style>
 </head>
 <body>
-  <h1>Zoom Recording Saver</h1>
+  <h1>Zoom Meeting Notes</h1>
+
+  <div id="setup" class="meeting" hidden>
+    <b>Where should meetings be saved?</b>
+    <span>Pick a folder once. Each meeting gets its own subfolder.</span>
+    <div style="margin-top:8px">
+      <button id="chooseFolder">Choose a folder…</button>
+      <button id="useDownloads" class="secondary">Use Downloads/Zoom Meeting Notes</button>
+    </div>
+  </div>
+  <div id="reauth" class="meeting" hidden>
+    <b>Folder access needs re-authorizing</b>
+    <span id="reauthText"></span>
+    <div style="margin-top:8px"><button id="openSettings">Open settings</button></div>
+  </div>
 
   <div id="current" hidden>
     <div class="meeting"><b id="topic"></b><span id="date"></span></div>
     <div id="notSaved" hidden>
-      <button id="save">Save this meeting</button>
+      <button id="save" title="Reads this page (summary, next steps, chapters, transcript, chat) and saves it to your folder. Takes a few seconds.">Save this meeting</button>
       <div class="hint">Summary, chapters, next steps, transcript and chat → one folder.</div>
     </div>
     <div id="saved" hidden>
       <span class="badge">Already saved</span>
       <div id="savedWhen"></div>
       <div class="path" id="path"></div>
-      <button id="show">Show in folder</button>
+      <div id="stale" class="hint" style="color:#b45309" hidden>Saved earlier to a different location. “Write to current folder” saves it to your current folder from the stored copy.</div>
+      <div id="missing" class="hint" style="color:#b45309" hidden>Files not found there any more. Use “Re-write files”.</div>
+      <button id="show" title="Reveal the saved files in Finder. Nothing is read or rewritten.">Show in folder</button>
       <div class="row">
-        <button id="resave" class="secondary" title="Rewrite the files from the stored copy; no scraping">Re-write files</button>
-        <button id="rescrape" class="secondary" title="Read the page again and overwrite the saved copy">Scrape again</button>
+        <button id="resave" class="secondary" title="USE WHEN: you deleted or moved the files, changed the save folder, or a save failed on folder access.\n\nRecreates the files from the copy stored in the extension. Instant. Does not read the page, so it never picks up newer content.">Re-write files</button>
+        <button id="rescrape" class="secondary" title="USE WHEN: the page content changed since you saved (summary, chapters or transcript were still processing, or something looks incomplete).\n\nReads the live page again, replaces the stored copy and overwrites the files. Takes a few seconds; the video position is restored afterwards.">Scrape again</button>
       </div>
     </div>
   </div>
@@ -50,6 +66,7 @@
 
   <h2>Saved meetings</h2>
   <div id="history"></div>
+  <div class="hint" style="margin-top:12px">Saving to: <span id="where">…</span> · <a href="#" id="settingsLink">change</a></div>
   <script src="popup.js"></script>
 </body>
 </html>

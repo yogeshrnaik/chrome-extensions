@@ -1,6 +1,8 @@
 (() => {
-  if (window.__zoomTcContent) return;
-  window.__zoomTcContent = true;
+  // After an extension reload the old copy of this script is orphaned (chrome.runtime.id is
+  // gone); only skip if a live copy is already running.
+  if (window.__zoomTcContent && window.__zoomTcContent.alive()) return;
+  window.__zoomTcContent = { alive: () => { try { return !!chrome.runtime.id; } catch (_) { return false; } } };
 
   const P = window.ZoomTcParsers;
   const S = window.ZoomTcScraper;
