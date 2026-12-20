@@ -40,15 +40,42 @@ $("choose").onclick = async () => {
   } catch (err) {
     if (err && err.name !== "AbortError") say(String(err.message || err), true);
   }
-  refresh();
+  $("followAlong").onchange = async () => {
+  const { settings } = await chrome.storage.local.get("settings");
+  await chrome.storage.local.set({ settings: { ...(settings || {}), followAlong: $("followAlong").checked } });
+};
+
+chrome.storage.local.get("settings").then(({ settings }) => {
+  $("followAlong").checked = !settings || settings.followAlong !== false;
+});
+
+refresh();
 };
 
 $("reauth").onclick = async () => {
   const handle = await F.getHandle();
-  if (!handle) return refresh();
+  if (!handle) return $("followAlong").onchange = async () => {
+  const { settings } = await chrome.storage.local.get("settings");
+  await chrome.storage.local.set({ settings: { ...(settings || {}), followAlong: $("followAlong").checked } });
+};
+
+chrome.storage.local.get("settings").then(({ settings }) => {
+  $("followAlong").checked = !settings || settings.followAlong !== false;
+});
+
+refresh();
   const state = await F.permission(handle, true);
   say(state === "granted" ? "Access granted." : "Access was not granted.", state !== "granted");
-  refresh();
+  $("followAlong").onchange = async () => {
+  const { settings } = await chrome.storage.local.get("settings");
+  await chrome.storage.local.set({ settings: { ...(settings || {}), followAlong: $("followAlong").checked } });
+};
+
+chrome.storage.local.get("settings").then(({ settings }) => {
+  $("followAlong").checked = !settings || settings.followAlong !== false;
+});
+
+refresh();
 };
 
 $("savePath").onclick = async () => {
@@ -66,7 +93,25 @@ $("savePath").onclick = async () => {
 $("downloads").onclick = async () => {
   await setDestination("downloads");
   say(`Saving into Downloads/${BASE}/.`);
-  refresh();
+  $("followAlong").onchange = async () => {
+  const { settings } = await chrome.storage.local.get("settings");
+  await chrome.storage.local.set({ settings: { ...(settings || {}), followAlong: $("followAlong").checked } });
 };
+
+chrome.storage.local.get("settings").then(({ settings }) => {
+  $("followAlong").checked = !settings || settings.followAlong !== false;
+});
+
+refresh();
+};
+
+$("followAlong").onchange = async () => {
+  const { settings } = await chrome.storage.local.get("settings");
+  await chrome.storage.local.set({ settings: { ...(settings || {}), followAlong: $("followAlong").checked } });
+};
+
+chrome.storage.local.get("settings").then(({ settings }) => {
+  $("followAlong").checked = !settings || settings.followAlong !== false;
+});
 
 refresh();

@@ -24,11 +24,60 @@
     } catch (_) {}
   }
 
+  // Follow-along workaround. On some recordings Zoom's own sync never advances
+  // its "current row" while the video plays, so the transcript stays put. While
+  // enabled, we compare the video time with the row list and, if Zoom's row is
+  // behind for more than a second, set it ourselves (Zoom's own watcher then
+  // scrolls). We never act while paused or after the user scrolled by hand.
+  let followTimer = null;
+  let lagTicks = 0;
+  let lastOwnMove = 0;
+  function transcriptVm() {
+    const el = document.querySelector(".transcript-container");
+    for (let vm = el && el.__vue__; vm; vm = vm.$parent) {
+      if (typeof vm.resumeAutoScroll === "function" && Array.isArray(vm.list)) return vm;
+    }
+    return null;
+  }
+  function rowAt(list, ms) {
+    let lo = 0, hi = list.length - 1, ans = -1;
+    while (lo <= hi) {
+      const mid = (lo + hi) >> 1;
+      if (list[mid].time <= ms) { ans = mid; lo = mid + 1; } else hi = mid - 1;
+    }
+    return ans;
+  }
+  function followTick() {
+    try {
+      const video = document.querySelector("video");
+      const vm = transcriptVm();
+      if (!video || !vm || video.paused || !vm.list.length) { lagTicks = 0; return; }
+      // our own scroll makes Zoom think the user scrolled; undo that briefly
+      if (!vm.autoScroll && Date.now() - lastOwnMove < 1500) vm.autoScroll = true;
+      if (!vm.autoScroll) { lagTicks = 0; return; }
+      const want = rowAt(vm.list, video.currentTime * 1000);
+      if (want < 0 || want === vm.currentIndex) { lagTicks = 0; return; }
+      if (++lagTicks < 2) return; // give Zoom's own sync a second first
+      lagTicks = 0;
+      lastOwnMove = Date.now();
+      vm.currentIndex = want;
+      if (typeof vm.scrollToIndex === "function") vm.scrollToIndex(want);
+    } catch (_) {}
+  }
+  function followAlong(enabled) {
+    if (enabled && !followTimer) followTimer = setInterval(followTick, 500);
+    if (!enabled && followTimer) { clearInterval(followTimer); followTimer = null; lagTicks = 0; }
+  }
+
   // Bridge for content.js (isolated world can't see Vue internals on DOM nodes):
   // return every row held by the transcript's virtual scroller.
   window.addEventListener("message", (e) => {
     const d = e.data;
     if (e.source !== window || !d || d.source !== "zoom-tc-content") return;
+    if (d.type === "followAlong") {
+      followAlong(!!d.enabled);
+      return;
+    }
     if (d.type === "resumeAutoScroll") {
       // Zoom's transcript component turns autoScroll off when the list is
       // scrolled by anything but playback; turn it back on.

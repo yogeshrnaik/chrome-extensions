@@ -10,6 +10,15 @@
   const sendBg = (msg) => chrome.runtime.sendMessage(msg);
   const progress = (stage) => chrome.runtime.sendMessage({ action: "progress", stage }).catch(() => {});
 
+  // The follow-along workaround runs in the page's own JS world; tell it whether
+  // the user has it switched on (default: on).
+  const pushFollow = (settings) =>
+    window.postMessage({ source: "zoom-tc-content", type: "followAlong", enabled: !settings || settings.followAlong !== false }, "*");
+  chrome.storage.local.get("settings").then(({ settings }) => pushFollow(settings)).catch(() => {});
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area === "local" && changes.settings) pushFollow(changes.settings.newValue);
+  });
+
   chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     if (msg.action === "ping") {
       const meta = S.readMeta();

@@ -53,3 +53,7 @@ Chrome may ask you to re-confirm access to a picked folder after a restart. The 
 node parsers.test.js
 node background.test.js
 ```
+
+## Transcript follow-along (workaround)
+
+On some recordings Zoom's own transcript sync never advances while the video plays. With **Transcript follow-along** switched on (extension settings, on by default) the extension keeps the Audio Transcript scrolled to the current line. It only acts while the video is playing, waits a second for Zoom's own sync first, and stops if you scroll the transcript yourself. Turn it off in the settings page if you don't want it.

@@ -31,6 +31,15 @@
     <div id="pathMsg"></div>
   </div>
 
+  <div class="card">
+    <b>Transcript follow-along</b>
+    <label style="display:flex;gap:8px;align-items:flex-start;margin-top:6px">
+      <input type="checkbox" id="followAlong" style="margin-top:3px">
+      <span>Keep the Audio Transcript scrolled to the current line while the video plays</span>
+    </label>
+    <div class="note">A workaround for recordings where Zoom’s own highlight and auto-scroll don’t advance during playback. It only acts while the video is playing, and it steps aside when you scroll the transcript yourself.</div>
+  </div>
+
   <button id="choose">Choose a folder…</button>
   <button id="reauth" class="secondary" hidden>Re-authorize access</button>
   <button id="downloads" class="secondary">Use Downloads instead</button>
