@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Zoom Meeting Notes Saver – demo</title>
+<style>
+  *{box-sizing:border-box}
+  html,body{margin:0;background:#0b1220;overflow:hidden}
+  #stage{position:relative;width:1280px;height:720px;overflow:hidden;font-family:-apple-system,system-ui,"Helvetica Neue",sans-serif;color:#e5e7eb;
+    background:radial-gradient(1200px 700px at 20% 0%,#16254a 0%,#0b1220 60%)}
+  .scene{position:absolute;inset:0;opacity:0}
+  .abs{position:absolute}
+  .cap{position:absolute;left:0;right:0;bottom:34px;text-align:center}
+  .cap h2{margin:0;font-size:34px;font-weight:700;color:#fff;letter-spacing:-.01em}
+  .cap p{margin:8px 0 0;font-size:20px;color:#9fb0d0}
+  .pill{display:inline-block;padding:4px 12px;border-radius:99px;background:#2d8cff22;color:#7cb8ff;font-size:15px;font-weight:600;letter-spacing:.06em;text-transform:uppercase}
+  /* browser */
+  .browser{position:absolute;background:#fff;border-radius:12px;box-shadow:0 30px 80px #000a;overflow:hidden;color:#1f2937}
+  .bar{height:44px;background:#e8eaed;display:flex;align-items:center;gap:8px;padding:0 14px}
+  .dot{width:12px;height:12px;border-radius:50%}
+  .url{flex:1;height:28px;border-radius:14px;background:#fff;margin:0 10px;font-size:13px;line-height:28px;padding:0 14px;color:#5f6368;white-space:nowrap;overflow:hidden}
+  .extbtn{width:30px;height:30px;border-radius:6px;background:#2d8cff;color:#fff;font-weight:800;display:flex;align-items:center;justify-content:center;font-size:15px}
+  .zhead{height:46px;border-bottom:1px solid #e5e7eb;display:flex;align-items:center;padding:0 18px;font-weight:700;font-size:16px;gap:10px}
+  .zlogo{background:#2d8cff;color:#fff;border-radius:6px;padding:2px 8px;font-size:14px}
+  .vid{position:absolute;left:18px;top:112px;width:520px;height:292px;background:linear-gradient(135deg,#1e293b,#334155);border-radius:8px;display:flex;align-items:center;justify-content:center;color:#cbd5e1;font-size:15px}
+  .vid .play{width:60px;height:60px;border-radius:50%;background:#ffffff33;display:flex;align-items:center;justify-content:center;font-size:26px;color:#fff;margin-right:12px}
+  .tabs{position:absolute;left:560px;top:112px;right:18px;display:flex;gap:18px;border-bottom:1px solid #e5e7eb;font-size:14px;color:#6b7280;height:34px}
+  .tabs div{padding:6px 2px}
+  .tabs .on{color:#2d8cff;border-bottom:2px solid #2d8cff;font-weight:600}
+  .trans{position:absolute;left:560px;top:154px;right:18px;bottom:0;overflow:hidden;font-size:13.5px}
+  .tl{padding:7px 8px;border-radius:6px;margin-bottom:2px;line-height:1.35}
+  .tl b{color:#2d8cff;font-weight:600;margin-right:8px;font-variant-numeric:tabular-nums}
+  .tl.cur{background:#e0efff}
+  .sum{position:absolute;left:18px;top:416px;width:520px;font-size:13.5px;line-height:1.45}
+  .sum h4{margin:0 0 4px;font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:#6b7280}
+  .chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+  .chip{background:#f3f4f6;border-radius:12px;padding:3px 10px;font-size:12px;color:#374151}
+  /* popup (mirrors the real popup styling) */
+  .popup{position:absolute;width:340px;background:#fff;border-radius:10px;box-shadow:0 16px 50px #0006,0 0 0 1px #0002;padding:14px;font:13px -apple-system,system-ui,sans-serif;color:#1f2937}
+  .popup h1{font-size:15px;margin:0 0 8px}
+  .popup .meeting{padding:8px 10px;background:#f3f4f6;border-radius:6px;margin-bottom:10px}
+  .popup .meeting b{display:block}.popup .meeting span{color:#6b7280;font-size:12px}
+  .popup button{width:100%;padding:8px;margin-bottom:6px;border:0;border-radius:6px;font-size:13px;background:#2d8cff;color:#fff;font-family:inherit}
+  .popup button.sec{background:#e5e7eb;color:#111827}
+  .popup .hint{font-size:11px;color:#6b7280}
+  .popup .badge{display:inline-block;padding:1px 7px;border-radius:9px;font-size:11px;background:#d1fae5;color:#065f46;margin-bottom:6px}
+  .popup .path{font-family:ui-monospace,monospace;font-size:11px;color:#374151;margin:4px 0 8px;word-break:break-all}
+  .popup h2{font-size:12px;margin:14px 0 6px;color:#6b7280;text-transform:uppercase;letter-spacing:.04em}
+  .hist{display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid #e5e7eb}
+  .hist div{flex:1;min-width:0}.hist b{display:block;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .hist span{color:#047857;font-size:11px}
+  .prog{height:6px;border-radius:3px;background:#e5e7eb;overflow:hidden;margin:6px 0}
+  .prog i{display:block;height:100%;background:#2d8cff}
+  /* cursor */
+  #cursor{position:absolute;width:22px;height:22px;z-index:50;filter:drop-shadow(0 2px 3px #0008)}
+  #ripple{position:absolute;width:40px;height:40px;border-radius:50%;border:3px solid #2d8cff;z-index:49;opacity:0}
+  /* problem scene */
+  .bul{position:absolute;left:640px;width:560px;font-size:26px;line-height:1.3;color:#e5e7eb;padding-left:44px}
+  .bul i{position:absolute;left:0;top:2px;font-style:normal;font-size:28px}
+  .big{font-size:64px;font-weight:800;color:#fff;letter-spacing:-.02em;line-height:1.1}
+  .grad{background:linear-gradient(90deg,#60a5fa,#a78bfa);-webkit-background-clip:text;color:transparent}
+  /* finder */
+  .finder{position:absolute;left:90px;top:60px;width:1100px;height:520px;background:#1e1e22;border-radius:12px;box-shadow:0 30px 80px #000a;overflow:hidden;display:flex;color:#e5e7eb}
+  .tree{width:380px;background:#26262b;padding:54px 20px 20px;font-size:17px;line-height:2}
+  .tree .f{color:#9fb0d0}.tree .file{padding-left:44px}.tree .sub{padding-left:22px}
+  .tree .hl{background:#2d8cff33;border-radius:5px;margin-left:-8px;padding-left:8px}
+  .preview{flex:1;background:#fff;color:#1f2937;padding:54px 34px 20px;font-size:15px;line-height:1.5;overflow:hidden;position:relative}
+  .preview h3{margin:0 0 6px;font-size:22px}.preview h4{margin:14px 0 4px;font-size:15px}
+  .tdots{position:absolute;left:16px;top:16px;display:flex;gap:8px}
+  .mono{font-family:ui-monospace,Menlo,monospace}
+  .card{position:absolute;width:500px;padding:22px 24px;border-radius:14px;background:#ffffff0d;border:1px solid #ffffff1f}
+  .card b{display:block;font-size:24px;color:#fff;margin-bottom:6px}.card span{font-size:17px;color:#9fb0d0;line-height:1.4}
+  .step{position:absolute;left:340px;width:600px;padding:16px 22px 16px 70px;font-size:24px;border-radius:12px;background:#ffffff0d;border:1px solid #ffffff1f}
+  .step em{position:absolute;left:20px;top:11px;width:36px;height:36px;border-radius:50%;background:#2d8cff;color:#fff;font-style:normal;font-weight:800;text-align:center;line-height:36px}
+</style>
+</head>
+<body>
+<div id="stage">
+
+  <!-- A: the problem -->
+  <div class="scene" id="A">
+    <div class="abs" style="left:80px;top:150px;width:520px">
+      <span class="pill" id="aPill">The problem</span>
+      <div class="big" style="margin-top:18px">Your meeting notes<br><span class="grad">are stuck on a web page.</span></div>
+    </div>
+    <div class="bul" id="a1" style="top:170px"><i>📄</i>Summary, chapters, next steps, transcript and chat live only inside a Zoom recording page</div>
+    <div class="bul" id="a2" style="top:300px"><i>🔒</i>Behind a sign-in or passcode, and share links expire</div>
+    <div class="bul" id="a3" style="top:395px"><i>✂️</i>Copy-pasting a ~1,000-line transcript by hand? No thanks.</div>
+    <div class="bul" id="a4" style="top:500px;color:#7cb8ff"><i>✅</i><b>One click saves it all to a folder you own.</b></div>
+  </div>
+
+  <!-- B: title card -->
+  <div class="scene" id="B">
+    <div class="abs" style="left:0;right:0;top:200px;text-align:center">
+      <div style="width:120px;height:120px;border-radius:28px;background:#2d8cff;margin:0 auto 26px;display:flex;align-items:center;justify-content:center;font-size:64px;color:#fff;font-weight:800;box-shadow:0 20px 60px #2d8cff66">Z</div>
+      <div class="big">Zoom Meeting Notes Saver</div>
+      <div style="font-size:26px;color:#9fb0d0;margin-top:16px">A Chrome extension that saves a Zoom cloud recording's written content into a named folder</div>
+    </div>
+  </div>
+
+  <!-- C: live demo -->
+  <div class="scene" id="C">
+    <div class="browser" style="left:80px;top:24px;width:1120px;height:576px">
+      <div class="bar"><div class="dot" style="background:#ff5f57"></div><div class="dot" style="background:#febc2e"></div><div class="dot" style="background:#28c840"></div>
+        <div class="url">🔒 zoom.us/rec/play/…</div><div class="extbtn">Z</div></div>
+      <div class="zhead"><span class="zlogo">zoom</span> Q3 Roadmap Sync <span style="font-weight:400;color:#6b7280;font-size:13px">· Jun 12, 2026</span></div>
+      <div class="vid"><div class="play">▶</div>Recording</div>
+      <div class="sum"><h4>Summary</h4>The team agreed to prioritise offline sync and the new onboarding flow for Q3, defer the analytics rebuild, and re-check capacity after the June hiring round.
+        <div class="chips"><span class="chip">Kickoff</span><span class="chip">Offline sync</span><span class="chip">Onboarding</span><span class="chip">Capacity</span><span class="chip">Next steps</span></div></div>
+      <div class="tabs"><div>Summary</div><div class="on">Audio Transcript</div><div>Chat</div></div>
+      <div class="trans" id="trans"></div>
+    </div>
+    <div class="popup" id="popup" style="left:850px;top:88px"></div>
+    <div id="ripple"></div>
+    <svg id="cursor" viewBox="0 0 24 24"><path d="M3 2l17 8-7 2-3 7z" fill="#fff" stroke="#000" stroke-width="1.5" stroke-linejoin="round"/></svg>
+  </div>
+
+  <!-- D: the result -->
+  <div class="scene" id="D">
+    <div class="finder">
+      <div class="tdots"><div class="dot" style="background:#ff5f57"></div><div class="dot" style="background:#febc2e"></div><div class="dot" style="background:#28c840"></div></div>
+      <div class="tree">
+        <div class="f">📁 Zoom Meeting Notes</div>
+        <div class="sub f">📁 Q3 Roadmap Sync (2026-06-12)</div>
+        <div class="file" id="f1">📝 meeting.md</div>
+        <div class="file" id="f2">📄 transcript.txt</div>
+        <div class="file" id="f3">💬 chat.txt</div>
+        <div class="file" id="f4">🧩 meeting.json</div>
+      </div>
+      <div class="preview" id="prev"></div>
+    </div>
+  </div>
+
+  <!-- E: features -->
+  <div class="scene" id="E">
+    <div class="abs" style="left:0;right:0;top:56px;text-align:center"><span class="pill">And it keeps track</span><div class="big" style="font-size:46px;margin-top:12px">Remembers, verifies, repairs</div></div>
+    <div class="card" id="e1" style="left:80px;top:190px"><b>🧠 Remembers every save</b><span>Matches meetings by title + date, so it still knows a recording after its link changes.</span></div>
+    <div class="card" id="e2" style="left:700px;top:190px"><b>✅ Verifies files on disk</b><span>Each time you open it, saved meetings are checked: “files found” or “files missing”.</span></div>
+    <div class="card" id="e3" style="left:80px;top:390px"><b>🔧 One-click repair</b><span>Deleted a folder? <i>Re-write</i> recreates it instantly from the stored copy.</span></div>
+    <div class="card" id="e4" style="left:700px;top:390px"><b>🎯 Transcript follow-along</b><span>Optional: keeps the Audio Transcript scrolled to the playing line when Zoom's sync stalls.</span></div>
+  </div>
+
+  <!-- F: outro -->
+  <div class="scene" id="F">
+    <div class="abs" style="left:0;right:0;top:70px;text-align:center"><span class="pill">Get started in a minute</span><div class="big" style="font-size:50px;margin-top:12px">Install &amp; use</div></div>
+    <div class="step" id="s1" style="top:210px"><em>1</em>Developer mode → <b>Load unpacked</b></div>
+    <div class="step" id="s2" style="top:300px"><em>2</em>Pick a save folder once (or use Downloads)</div>
+    <div class="step" id="s3" style="top:390px"><em>3</em>Open a Zoom recording, click the icon</div>
+    <div class="step" id="s4" style="top:480px"><em>4</em><b>Save this meeting</b> — done ✨</div>
+    <div class="abs" style="left:0;right:0;bottom:36px;text-align:center;font-size:20px;color:#9fb0d0">Runs entirely in your browser · nothing is uploaded anywhere · text only (no video/audio)</div>
+  </div>
+
+  <div class="scene cap" id="capC" style="opacity:0;top:auto;bottom:34px"><h2 id="capT"></h2><p id="capP"></p></div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x));
+const ease=x=>x<.5?2*x*x:1-Math.pow(-2*x+2,2)/2;
+const prog=(t,a,b)=>ease(clamp((t-a)/(b-a)));
+const fade=(t,a,b,f=.5)=>Math.min(clamp((t-a)/f),clamp((b-t)/f));
+const q=new URLSearchParams(location.search);
+const T0=parseFloat(q.get("t")||"0");
+window.DURATION=58;
+
+const LINES=[
+ ["00:00:04","Priya","Okay, let's get started — thanks everyone for joining."],
+ ["00:00:11","Marco","Quick recap: last quarter we shipped search and the new billing page."],
+ ["00:00:25","Priya","For Q3 I'd like to focus on offline sync first."],
+ ["00:00:41","Dana","Support tickets about lost edits are our top complaint."],
+ ["00:01:02","Marco","Agreed. Onboarding is the second priority."],
+ ["00:01:30","Priya","What about the analytics rebuild?"],
+ ["00:01:48","Dana","I'd defer it until we know our capacity."],
+ ["00:02:15","Marco","We'll re-check after the June hiring round."],
+ ["00:02:40","Priya","Great. Dana, can you draft the offline-sync spec?"],
+ ["00:03:05","Dana","Yes — I'll share it by Friday."],
+ ["00:03:30","Priya","Marco, please line up the onboarding research calls."],
+ ["00:04:02","Marco","On it. Anything else before we wrap?"],
+];
+function lines(el,offset,cur){
+  el.innerHTML="<div>"+LINES.map((l,i)=>`<div class="tl ${i===cur?'cur':''}"><b>${l[0]}</b><strong>${l[1]}:</strong> ${l[2]}</div>`).join("")+"</div>";
+  el.firstChild.style.transform=`translateY(${-offset}px)`;
+}
+
+/* popup states */
+const hist=`<h2>Saved meetings</h2><div class="hist"><div><b>Q3 Roadmap Sync</b><span>✓ files found</span></div></div>`;
+const where=`<div class="hint" style="margin-top:10px">Saving to: <b>Documents/Zoom Meeting Notes</b> · <u>change</u></div>`;
+const head=`<h1>Zoom Meeting Notes</h1><div class="meeting"><b>Q3 Roadmap Sync</b><span>Jun 12, 2026</span></div>`;
+function popupHTML(state,p){
+  if(state==="idle") return head+`<button>Save this meeting</button><div class="hint">Summary, chapters, next steps, transcript and chat → one folder.</div>`+where;
+  if(state==="busy"){
+    const steps=["Reading summary…","Reading chapters…","Reading transcript (1,042 lines)…","Reading chat…","Writing files…"];
+    const i=Math.min(steps.length-1,Math.floor(p*steps.length));
+    return head+`<button style="opacity:.55">Saving…</button><div class="prog"><i style="width:${Math.round(p*100)}%"></i></div><div style="font-size:12px;color:#374151">${steps[i]}</div>`+where;
+  }
+  return head+`<span class="badge">Already saved</span><div style="font-size:12px">Saved just now</div><div class="path">Zoom Meeting Notes/Q3 Roadmap Sync (2026-06-12)</div><button class="sec">Copy path</button><div style="display:flex;gap:6px"><button class="sec">Re-write files</button><button class="sec">Scrape again</button></div>`+hist+where;
+}
+
+const PREVIEW_MD=`<h3>Q3 Roadmap Sync</h3><div style="color:#6b7280">Jun 12, 2026 · 42 min · zoom.us/rec/play/…</div>
+<h4>Summary</h4>The team agreed to prioritise offline sync and onboarding for Q3, defer the analytics rebuild…
+<h4>Next steps</h4>• Dana — draft offline-sync spec (Fri)<br>• Marco — schedule onboarding research calls
+<h4>Chapters</h4>00:00 Kickoff · 00:25 Offline sync · 01:02 Onboarding · 01:30 Capacity`;
+const PREVIEW_TX=`<h3 class="mono" style="font-size:18px">transcript.txt</h3><div class="mono" style="font-size:13px;line-height:1.7">`+LINES.slice(0,9).map(l=>`[${l[0]}] ${l[1]}: ${l[2]}`).join("<br>")+`<br>…</div>`;
+const PREVIEW_CH=`<h3 class="mono" style="font-size:18px">chat.txt</h3><div class="mono" style="font-size:13px;line-height:1.8">[00:03:12] Dana: spec doc link → in the notes<br>[00:11:40] Marco: +1 on deferring analytics<br>[00:25:03] Priya: thanks all!</div>`;
+const PREVIEW_JS=`<h3 class="mono" style="font-size:18px">meeting.json</h3><div class="mono" style="font-size:13px;line-height:1.6">{<br>&nbsp;"topic": "Q3 Roadmap Sync",<br>&nbsp;"date": "2026-06-12",<br>&nbsp;"summary": "…",<br>&nbsp;"nextSteps": [ … ],<br>&nbsp;"chapters": [ … ],<br>&nbsp;"transcript": [ 1042 items ],<br>&nbsp;"chat": [ … ]<br>}</div>`;
+
+function render(t){
+  // scenes: A 0-9, B 9-13, C 13-34, D 34-43, E 43-52, F 52-58
+  const S={A:[0,9],B:[9,13],C:[13,34],D:[34,43],E:[43,52],F:[52,58]};
+  for(const k in S) $(k).style.opacity=(t<S[k][0]||t>S[k][1])?0:fade(t,S[k][0],S[k][1],.5);
+  if(t<.5) $("A").style.opacity=Math.min(1,t/.4);
+
+  // A
+  [["a1",1.2],["a2",2.6],["a3",4.0],["a4",5.6]].forEach(([id,s])=>{const p=prog(t,s,s+.6);const e=$(id);e.style.opacity=p;e.style.transform=`translateY(${(1-p)*16}px)`});
+
+  // C – demo
+  const c=t-13;
+  // transcript scroll
+  const sp=clamp(c/20);
+  lines($("trans"),sp*60, Math.min(LINES.length-1,Math.floor(c/2.5)));
+  // popup timeline (c seconds): icon click 3.0; popup shown 3.3; save click 6.2; busy 6.2-13.0; saved 13.2
+  let state="idle",p=0,pop=0;
+  if(c>=3.3) pop=1;
+  if(c>=6.4){state="busy";p=clamp((c-6.4)/6.4)}
+  if(c>=12.8){state="done"}
+  $("popup").style.opacity=pop*clamp((c-3.3)/.25);
+  $("popup").style.transform=`translateY(${(1-clamp((c-3.3)/.25))*-8}px)`;
+  const html=popupHTML(state,p); if($("popup").dataset.k!==html){$("popup").innerHTML=html;$("popup").dataset.k=html}
+  // cursor path: [time, x, y]
+  const path=[[0,640,420],[2.6,1164,52],[3.0,1164,52],[4.6,1020,222],[6.2,1020,222],[7,1040,300],[14.8,1040,300],[16.5,1010,258],[20,1010,258]];
+  let x=path[0][1],y=path[0][2];
+  for(let i=0;i<path.length-1;i++){const a=path[i],b=path[i+1];if(c>=a[0]&&c<=b[0]){const k=ease((c-a[0])/(b[0]-a[0]||1));x=a[1]+(b[1]-a[1])*k;y=a[2]+(b[2]-a[2])*k}else if(c>b[0]){x=b[1];y=b[2]}}
+  $("cursor").style.left=x+"px";$("cursor").style.top=y+"px";
+  // click ripples at c=3.0 (icon), 6.2 (save)
+  let r=0,rx=0,ry=0;
+  [[3.0,1164,52],[6.2,1020,222]].forEach(([ct,cx,cy])=>{const d=c-ct;if(d>=0&&d<.6){r=d/.6;rx=cx;ry=cy}});
+  const rp=$("ripple");rp.style.opacity=r?1-r:0;rp.style.left=(rx-20)+"px";rp.style.top=(ry-20)+"px";rp.style.transform=`scale(${.5+r*1.3})`;
+  $("cursor").style.opacity=(c>=19.5)?0:1;
+
+  // D – results
+  const d=t-34;
+  const sel=d<2.5?"f1":d<4.2?"f2":d<5.8?"f3":"f4";
+  ["f1","f2","f3","f4"].forEach((id,i)=>{const p=prog(d,.2+i*.35,.6+i*.35);const e=$(id);e.style.opacity=p;e.style.transform=`translateX(${(1-p)*-14}px)`;e.className="file"+(id===sel?" hl":"")});
+  const pv=sel==="f1"?PREVIEW_MD:sel==="f2"?PREVIEW_TX:sel==="f3"?PREVIEW_CH:PREVIEW_JS;
+  if($("prev").dataset.k!==sel){$("prev").innerHTML=pv;$("prev").dataset.k=sel}
+
+  // E – feature cards
+  [["e1",44.0],["e2",45.6],["e3",47.2],["e4",48.8]].forEach(([id,s])=>{const p=prog(t,s,s+.6);const e=$(id);e.style.opacity=p;e.style.transform=`translateY(${(1-p)*20}px)`});
+  // F – steps
+  [["s1",53.0],["s2",54.0],["s3",55.0],["s4",56.0]].forEach(([id,s])=>{const p=prog(t,s,s+.5);const e=$(id);e.style.opacity=p;e.style.transform=`translateX(${(1-p)*30}px)`});
+
+  // captions
+  const caps=[
+    [13.3,19.4,"Open any Zoom cloud recording","Sign in as usual — then click the extension icon"],
+    [19.6,26.2,"Click “Save this meeting”","It reads the summary, chapters, next steps, transcript and chat"],
+    [26.4,33.8,"Done in a few seconds","Saved — and remembered, so you always know what you've already captured"],
+    [34.3,42.8,"Everything lands in one tidy folder","Markdown for reading, plain text for transcripts, JSON for tools"],
+  ];
+  let cap=null;for(const cc of caps) if(t>=cc[0]&&t<=cc[1]) cap=cc;
+  const ce=$("capC");
+  if(cap){$("capT").textContent=cap[2];$("capP").textContent=cap[3];ce.style.opacity=fade(t,cap[0],cap[1],.35)}else ce.style.opacity=0;
+}
+render(T0);
+</script>
+</body>
+</html>
