@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Zoom Meeting Notes Saver</title>
+<meta name="description" content="A Chrome extension that saves a Zoom recording's summary, chapters, next steps, transcript and chat into a folder in one click.">
+<style>
+:root{--ink:#16202e;--mute:#5b6778;--line:#e3e8ef;--bg:#f7f9fc;--blue:#2d6cdf;--card:#fff}
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--bg)}
+.wrap{max-width:860px;margin:0 auto;padding:0 20px}
+header{background:linear-gradient(160deg,#0f1b33,#1c3a7a);color:#fff;padding:56px 0 40px}
+header h1{margin:0 0 8px;font-size:40px;letter-spacing:-.5px}
+header p{margin:0;font-size:19px;color:#cfdcf5;max-width:640px}
+.cta{display:flex;gap:12px;margin-top:24px;flex-wrap:wrap}
+.btn{display:inline-block;padding:10px 18px;border-radius:8px;font-weight:600;text-decoration:none;background:#fff;color:#16356f}
+.btn.ghost{background:transparent;color:#fff;border:1px solid #6f8ccc}
+video{width:100%;display:block;border-radius:12px;box-shadow:0 12px 40px rgba(15,27,51,.35);margin-top:-1px;background:#000}
+.hero{margin-top:-8px;transform:translateY(0)}
+section{padding:36px 0 4px}
+h2{font-size:26px;margin:0 0 10px;letter-spacing:-.3px}
+p,li{color:#2b3647}
+.note{color:var(--mute);font-size:14px}
+.steps{counter-reset:s;list-style:none;padding:0;display:grid;gap:12px}
+.steps li{counter-increment:s;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px 14px 56px;position:relative}
+.steps li:before{content:counter(s);position:absolute;left:16px;top:13px;width:28px;height:28px;border-radius:50%;background:var(--blue);color:#fff;font-weight:700;text-align:center;line-height:28px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+.card b{display:block;margin-bottom:4px}
+pre,code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:14px}
+pre{background:#101a2b;color:#d8e4ff;padding:16px;border-radius:10px;overflow:auto}
+code{background:#eaf0fb;padding:1px 5px;border-radius:4px}
+pre code{background:none;padding:0}
+table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden;font-size:15px}
+td,th{padding:9px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:#eef3fb}
+footer{padding:32px 0 48px;color:var(--mute);font-size:14px}
+a{color:var(--blue)}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <h1>Zoom Meeting Notes Saver</h1>
+  <p>Save a Zoom recording's summary, chapters, next steps, transcript and chat into a folder. One click.</p>
+  <div class="cta">
+    <a class="btn" href="https://github.com/yogeshrnaik/chrome-extensions/tree/main/zoom-transcript-chat-downloader">Get it on GitHub</a>
+    <a class="btn ghost" href="#install">How to install</a>
+  </div>
+</div></header>
+
+<div class="wrap">
+  <section class="hero">
+    <video controls preload="metadata" poster="poster.png" src="zoom-meeting-notes-saver-demo.mp4"></video>
+    <p class="note">45-second narrated intro. It uses made-up meeting data.</p>
+  </section>
+
+  <section>
+    <h2>The problem</h2>
+    <p>The host sends you a link to a Zoom recording. The page shows the summary, transcript and chat. But you can't copy them out.</p>
+    <ul>
+      <li>There is no copy or export button for the transcript or chat.</li>
+      <li>Selecting by hand is slow and tricky. The transcript is a long scrolling list of about 1,000 lines.</li>
+      <li>The page needs a sign-in or passcode, and the link can expire, so the notes can disappear.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>What it does</h2>
+    <p>Open the recording, click the extension icon, press <b>Save this meeting</b>. In a few seconds you get a folder of plain files that you own:</p>
+<pre><code>Zoom Meeting Notes/Q3 Roadmap Sync (2026-06-12)/
+├── meeting.md      title, URL, date, summary, next steps, chapters
+├── transcript.txt  [hh:mm:ss] Speaker: text, every line
+├── chat.txt        in-meeting chat (if there was any)
+└── meeting.json    all of the above, machine-readable</code></pre>
+    <div class="grid">
+      <div class="card"><b>Remembers every save</b>The popup shows "Already saved" so you know what you've captured.</div>
+      <div class="card"><b>Verifies files on disk</b>Each saved meeting is checked: files found, or missing.</div>
+      <div class="card"><b>One-click repair</b>Re-write missing files from the stored copy, without reading the page.</div>
+      <div class="card"><b>Transcript follow-along</b>Optionally keeps the transcript scrolled to the line being played.</div>
+    </div>
+  </section>
+
+  <section id="install">
+    <h2>Install</h2>
+    <ol class="steps">
+      <li>Clone or download the repo, then open <code>chrome://extensions</code> and turn on <b>Developer mode</b>.</li>
+      <li>Click <b>Load unpacked</b> and select the <code>zoom-transcript-chat-downloader</code> folder. Pin the icon.</li>
+      <li>Click the icon and pick a save folder once (or use Downloads).</li>
+      <li>Open a Zoom recording, click the icon, press <b>Save this meeting</b>.</li>
+    </ol>
+<pre><code>git clone https://github.com/yogeshrnaik/chrome-extensions.git</code></pre>
+  </section>
+
+  <section>
+    <h2>How it works</h2>
+    <table>
+      <tr><th>Part</th><th>How it is read</th></tr>
+      <tr><td>Transcript</td><td>All rows are read from the player's virtual scroller (about 1,000 lines in about a second).</td></tr>
+      <tr><td>Summary, next steps</td><td>Read straight from the page. The full text is there; only the display is truncated.</td></tr>
+      <tr><td>Chapters</td><td>Each chapter card is clicked to load its description. Tab, chapter and video position are restored afterwards.</td></tr>
+      <tr><td>Chat</td><td>Switches to the Chat tab, collects the messages, switches back.</td></tr>
+    </table>
+  </section>
+
+  <section>
+    <h2>Privacy</h2>
+    <p>It runs entirely in your browser. It reads only the recording page you have open, using your existing sign-in, and writes to a folder you choose. Nothing is uploaded anywhere. It saves <b>text only</b>; it does not download the video or audio.</p>
+    <p class="note">Permissions: <code>activeTab</code>, <code>downloads</code>, <code>storage</code>, <code>unlimitedStorage</code>, <code>scripting</code>, and content scripts on <code>*.zoom.us/rec/*</code> and <code>*.zoomgov.com/rec/*</code> only.</p>
+  </section>
+
+  <footer>
+    Full details, troubleshooting and the project layout are in the
+    <a href="https://github.com/yogeshrnaik/chrome-extensions/blob/main/zoom-transcript-chat-downloader/README.md">README</a>.
+  </footer>
+</div>
+</body>
+</html>
